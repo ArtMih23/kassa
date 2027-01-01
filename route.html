@@ -96,7 +96,8 @@ function drawDrivers(){const was=rows;rows=[];
       home=el("input",{maxLength:150,autocomplete:"off",placeholder:"Дом: улица, номер, город",value:o?.home.value??F.homes[name.value]??""});
     name.onchange=()=>{home.value=F.homes[name.value]??"";const c=mem.get("car_"+name.value);if(c)car.value=c};
     rows.push({name,car,home});
-    return el("div",{className:"drv"},el("div",{className:"two"},el("label",{},"Водитель",name),el("label",{},"Автомобиль",car)),el("label",{},"Домашний адрес",home))}))}
+    return el("div",{className:"drv"},el("label",{},"Водитель",name),el("label",{},"Автомобиль",car),el("label",{},"Домашний адрес",home))}))}
+$("f").addEventListener("input",()=>msg(""));
 const group=()=>F.groups.find(g=>g.id===$("group").value);
 function showCount(){const g=group();$("count").textContent=g?.count?`Собрано сообщений с адресами: ${g.count}`:"Адресов в этой группе пока нет";$("wipe").hidden=!g?.count;$("wipe").textContent="Стереть собранные адреса";delete $("wipe").dataset.y}
 $("group").onchange=showCount;$("n").onchange=drawDrivers;
