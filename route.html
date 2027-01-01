@@ -59,15 +59,15 @@ h1{font-size:22px;margin:2px 2px 12px}.drv{border-top:2px solid var(--line);padd
 <form id="f" novalidate>
 <section><label>Группа с пассажирами<select id="group"></select></label>
 <label>Тип<select id="category"></select></label><p class="hint" id="count"></p><button type="button" class="wipe" id="wipe">Стереть собранные адреса</button></section>
-<section><h2>Откуда едем</h2><button type="button" class="ghost" id="here">Моё место</button><p class="or">или впиши адрес</p>
-<label><input id="start" maxlength="150" autocomplete="off" aria-label="Адрес старта" placeholder="Например, Штарк Арена, Белград"></label></section>
+<section><h2>Откуда едем</h2><button type="button" class="ghost" id="here">Моё место</button><p class="or">или впиши адрес, можно вставить ссылку из Google Карт</p>
+<label><input id="start" maxlength="1500" autocomplete="off" aria-label="Адрес старта" placeholder="Например, Штарк Арена, Белград"></label></section>
 <section><label>Сколько водителей<select id="n"></select></label></section>
 <section id="drivers"></section>
 <button class="go">Рассчитать маршрут</button><p class="or">Списки сразу уйдут в «Работа/График»</p></form>
 <section class="res" id="res" hidden></section>
 </main><p id="msg" role="status">Загрузка…</p>
 <script>
-const V="10",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
+const V="11",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
 try{tg.setHeaderColor("#23272e");tg.setBackgroundColor("#23272e");tg.setBottomBarColor?.("#23272e")}catch{}
@@ -79,8 +79,12 @@ async function api(body){let r,j;
   catch{throw Error(body.action==="route"?"Связь прервалась. Загляни в «Работа/График»: маршрут мог уже прийти":"Нет связи, попробуй ещё раз")}
   if(!r.ok)throw Error(j.error||"Не получилось, попробуй ещё раз");return j}
 const opts=(s,list,pick)=>{s.replaceChildren(...list.map(v=>{const[x,t]=Array.isArray(v)?v:[v,v];return el("option",{value:x,textContent:t})}));if(pick!=null)s.value=pick;if(s.selectedIndex<0)s.selectedIndex=0;return s};
-let F,point=null,rows=[];
-function setPoint(p){point=p;$("here").classList.toggle("on",!!p);$("here").textContent=p?"Твоё место взято ✓":"Моё место";if(p)$("start").value=""}
+let F,point=null,rows=[],ready=false;
+// Всё заполненное помним: приложение можно закрыть, скопировать адрес и вернуться
+function save(){if(!ready)return;mem.set("draft",JSON.stringify({at:Date.now(),group:$("group").value,category:$("category").value,start:$("start").value,point,pointAt:point&&(point.at||Date.now()),n:$("n").value,
+  rows:rows.map(r=>({name:r.name.value,car:r.car.value,home:r.home.value}))}))}
+function draft(){try{const d=JSON.parse(mem.get("draft"));return d&&Date.now()-d.at<864e5?d:null}catch{return null}}
+function setPoint(p){point=p&&{at:Date.now(),...p};$("here").classList.toggle("on",!!p);$("here").textContent=p?"Твоё место взято ✓":"Моё место";if(p)$("start").value="";save()}
 // Сначала спрашиваем место у Телеграма, в старых версиях у самого телефона
 function locate(){return new Promise((yes,no)=>{
   const phone=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>yes({lat:p.coords.latitude,lng:p.coords.longitude}),()=>no(Error("Место не дали узнать. Разреши геолокацию или впиши адрес")),{enableHighAccuracy:true,timeout:15000}):no(Error("Телефон не отдаёт место, впиши адрес"));
@@ -90,14 +94,14 @@ function locate(){return new Promise((yes,no)=>{
 $("here").onclick=async()=>{if(point)return setPoint(null);$("here").disabled=true;$("here").textContent="Ищу тебя…";msg("");
   try{setPoint(await locate())}catch(e){setPoint(null);msg(e.message,true)}$("here").disabled=false};
 $("start").oninput=()=>{if($("start").value)setPoint(null)};
-function drawDrivers(){const was=rows;rows=[];
+function drawDrivers(){const was=rows.length?rows:(draft()?.rows||[]).map(r=>({name:{value:r.name},car:{value:r.car},home:{value:r.home}}));rows=[];
   $("drivers").replaceChildren(el("h2",{textContent:"Водители и куда им в конце"}),...Array.from({length:+$("n").value},(_,i)=>{
     const o=was[i],name=opts(el("select"),F.drivers,o?.name.value??F.drivers[i]),car=opts(el("select"),F.cars.map(c=>c.name),o?.car.value??mem.get("car_"+name.value)??F.cars[i%F.cars.length].name),
-      home=el("input",{maxLength:150,autocomplete:"off",placeholder:"Дом: улица, номер, город",value:o?.home.value??F.homes[name.value]??""});
-    name.onchange=()=>{home.value=F.homes[name.value]??"";const c=mem.get("car_"+name.value);if(c)car.value=c};
+      home=el("input",{maxLength:1500,autocomplete:"off",placeholder:"Адрес или ссылка из Google Карт",value:o?.home.value??F.homes[name.value]??""});
+    name.onchange=()=>{home.value=F.homes[name.value]??"";const c=mem.get("car_"+name.value);if(c)car.value=c;save()};
     rows.push({name,car,home});
-    return el("div",{className:"drv"},el("label",{},"Водитель",name),el("label",{},"Автомобиль",car),el("label",{},"Домашний адрес",home))}))}
-$("f").addEventListener("input",()=>msg(""));
+    return el("div",{className:"drv"},el("label",{},"Водитель",name),el("label",{},"Автомобиль",car),el("label",{},"Домашний адрес",home))}));save()}
+$("f").addEventListener("input",()=>{msg("");save()});$("f").addEventListener("change",save);
 const group=()=>F.groups.find(g=>g.id===$("group").value);
 function showCount(){const g=group();$("count").textContent=g?.count?`Собрано сообщений с адресами: ${g.count}`:"Адресов в этой группе пока нет";$("wipe").hidden=!g?.count;$("wipe").textContent="Стереть собранные адреса";delete $("wipe").dataset.y}
 $("group").onchange=showCount;$("n").onchange=drawDrivers;
@@ -116,6 +120,10 @@ api({action:"routeform"}).then(f=>{F=f;
   const q=new URLSearchParams(location.search);
   if(f.version&&f.version!==V&&q.get("v")!==f.version){q.set("v",f.version);location.replace(location.pathname+"?"+q+location.hash);return}
   $("none").hidden=!!f.groups.length;$("f").hidden=!f.groups.length;
-  if(f.groups.length){opts($("group"),f.groups.map(g=>[g.id,g.title]));opts($("category"),f.rides,mem.get("category")??"Концерты");opts($("n"),f.drivers.map((_,i)=>String(i+1)),mem.get("n")??String(Math.min(2,f.drivers.length)));drawDrivers();showCount()}
+  if(f.groups.length){const d=draft();
+    opts($("group"),f.groups.map(g=>[g.id,g.title]),d?.group);opts($("category"),f.rides,d?.category??mem.get("category")??"Концерты");opts($("n"),f.drivers.map((_,i)=>String(i+1)),d?.n??mem.get("n")??String(Math.min(2,f.drivers.length)));
+    drawDrivers();showCount();if(d?.start)$("start").value=d.start;
+    // Место с телефона быстро устаревает: держим полчаса
+    if(d?.point&&Date.now()-d.pointAt<18e5)setPoint({...d.point,at:d.pointAt});ready=true;save()}
   $("app").hidden=false;msg("")}).catch(x=>msg(x.message,true));
 </script></body></html>
