@@ -144,7 +144,10 @@ function useRide(){const r=recent.find(x=>x.key===$("c_ride").value);mem.set("ri
   if(r){$("c_info").textContent=`${r.driver}, ${r.car}, занято ${r.taken} из ${r.seats}`;
     result($("c_res"),[["Доход рейса",cur(r.totals,"income")],["Расходы рейса",cur(r.totals,"expense")]],"Осталось с рейса",r.totals)}}
 function tab(t){for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.t===t);
-  for(const x of["ride","cost","sum"])$(x).hidden=x!==t;msg("");scrollTo(0,0);if(t==="sum")load()}
+  for(const x of["ride","cost","sum"])$(x).hidden=x!==t;msg("");scrollTo(0,0);if(t==="sum"){pickDay();load()}}
+// «Итоги» открываются на дне выбранного рейса: его могли записать на завтра
+function pickDay(){const r=recent.find(x=>x.key===$("c_ride").value),d=r&&Math.round((Date.parse(r.date)-Date.parse(today()))/864e5);
+  if(!["week","month"].includes($("s_kind").value))$("s_kind").value={"-1":"yesterday",1:"tomorrow"}[d]||"day"}
 document.querySelector("nav").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
 $("r_car").onchange=()=>{seats();total()};$("r_taken").onchange=()=>{auto=false;total()};
 $("r_category").onchange=resetRide;$("r_rsd").oninput=()=>{rsdAuto=$("r_rsd").value.trim()==="";total()};
@@ -191,7 +194,7 @@ function tally(rows){const t={};for(const r of rows){const x=t[r.currency]??={in
 const leftText=t=>left(t).filter((x,i,l)=>x[2]||l.length===1).map(([,c,n])=>fmt(n,c)).join(", ")||"0 дин";
 function dayBox(day){$("s_day").hidden=!day;if(!day)return;
   const who=el("select",{},...F.drivers.map(x=>el("option",{value:x,textContent:x})));who.value=mem.get("me")||mem.get("driver")||F.drivers[0];
-  const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);b.disabled=!!p?.closed;b.textContent=p?.closed?"День завершён":"Завершить день"};name();who.onchange=name;
+  const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);if(!day.drivers.some(x=>x.count)){b.disabled=true;b.textContent="Записей за этот день нет";return}b.disabled=!!p?.closed;b.textContent=p?.closed?"День завершён":"Завершить день"};name();who.onchange=name;
   b.onclick=async()=>{b.disabled=true;b.textContent="Отправляю таблицу…";try{await api({action:"close",driver:who.value,day:day.date});mem.set("me",who.value);await load();msg("День завершён, таблица Excel отправлена в группу");tg?.HapticFeedback?.notificationOccurred("success")}catch(e){msg(e.message,true);name()}};
   $("s_day").replaceChildren(el("h2",{textContent:`День ${ru(day.date)}`}),...day.drivers.map(p=>el("div",{className:"who"},
     el("p",{},el("b",{textContent:p.name}),el("span",{textContent:p.count?leftText(p.totals):"нет записей"})),
