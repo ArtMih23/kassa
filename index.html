@@ -74,7 +74,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 // Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
-const V="7";
+const V="8";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
@@ -87,7 +87,7 @@ const num=v=>Number(String(v).replace(/\s/g,"").replace(",","."))||0;
 let timer;const msg=(t,e)=>{clearTimeout(timer);$("msg").textContent=t;$("msg").className=e?"e":"";if(t&&!e)timer=setTimeout(()=>msg(""),4000)};
 async function api(body){
   let r,j;
-  try{r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg?.initData||"",...body})});j=await r.json()}
+  try{r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:V,initData:tg?.initData||"",...body})});j=await r.json()}
   catch{throw Error("Нет связи, попробуй ещё раз")}
   if(!r.ok)throw Error(j.error||"Не получилось, попробуй ещё раз");
   return j;
