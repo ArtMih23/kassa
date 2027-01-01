@@ -74,7 +74,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 // Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
-const V="8";
+const V="9";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
@@ -113,7 +113,7 @@ function total(){
   $("r_res").replaceChildren(el("h2",{textContent:"Доход рейса"}),...NAMES.filter(([,c])=>c==="RSD"||inc[c]).map(([a,c])=>el("p",{className:"cur"},el("span",{textContent:a}),el("span",{textContent:fmt(inc[c],c)}))));
   for(const[list,max]of[[ppl,maxPeople()],[pays,sum(ppl)]])for(const p of list)p.plus?.setAttribute("aria-disabled",sum(list)>=max);
   const t=+$("r_taken").value,n=sum(ppl),o=sum(pays),c=car();
-  const h=o>n?`Евро и рублями платят ${o}, а едет ${n}`:n>maxPeople()?`Пассажиров ${n}, а занято мест ${t}. Убавь пассажиров`:c&&n&&n!==t?`Занято мест ${t}, а пассажиров ${n}`:n?`Динарами платят: ${n-o} чел.`:"";
+  const h=o>n?`Евро и рублями платят ${o}, а едет ${n}`:n>maxPeople()?`Пассажиров ${n}, а занято мест ${t}. Убавь пассажиров`:c&&n&&n!==t?`Занято мест ${t}, а пассажиров ${n}`:n?`Динарами платят: ${n-o} чел.${o&&n>o&&F.fares?.[$("r_category").value]&&ppl.every(p=>p.n)?" Проверь сумму в динарах: я не знаю, кто из них едет туда-обратно":""}`:"";
   $("r_hint").textContent=h;$("r_hint").hidden=!h}
 // Остаток в каждой валюте отдельно, без пересчёта и общей суммы
 const NAMES=[["В динарах","RSD"],["В евро","EUR"],["В рублях","RUB"]];
@@ -132,7 +132,9 @@ function drawList(id,list){
       msg("");p.n=Math.max(0,p.n+d);n.textContent=p.n;nonce.ride=null;total()}});
     return el("div",{className:"pay"},el("div",{},el("b",{textContent:p.label}),el("div",{className:"pr"},"по",pr,SIGN[p.currency])),el("div",{className:"step"},b("−",-1,"Меньше"),n,p.plus=b("+",1,"Больше")))}))}
 function resetRide(){const v=$("r_category").value==="Визараны",P=F.prices,row=(label,currency,price)=>({label,currency,n:0,price:v?price:0});
-  ppl=[row("Взрослые","RSD",P.adult),row("Дети","RSD",P.child)];pays=[row("Евро","EUR",P.eur),row("Перевод рублями","RUB",P.rub)];
+  // У концертов вместо взрослых и детей: в одну сторону и туда-обратно, каждый со своей ценой
+  const own=F.fares?.[$("r_category").value];
+  ppl=own?own.map(f=>({label:f.label,currency:"RSD",n:0,price:f.price})):[row("Взрослые","RSD",P.adult),row("Дети","RSD",P.child)];pays=[row("Евро","EUR",P.eur),row("Перевод рублями","RUB",P.rub)];
   auto=rsdAuto=true;drawList("ppl",ppl);drawList("pays",pays);total()}
 const ru=d=>d.split("-").reverse().slice(0,2).join(".");
 const cur=(t,k)=>Object.entries(t).filter(([,x])=>x[k]).map(([c,x])=>fmt(x[k],c)).join(" + ")||"0 дин";
