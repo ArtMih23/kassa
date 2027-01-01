@@ -42,6 +42,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .acts{display:flex;justify-content:flex-end;gap:4px;grid-column:1/-1}.row .see{border:0;background:none;color:var(--line);font:14px system-ui;padding:8px 0;margin-right:auto}
 #thumb{display:flex;align-items:center;gap:12px;margin-top:12px}#thumb img{width:64px;height:80px;object-fit:cover;border-radius:8px}#thumb button{border:0;background:none;color:var(--bad);font:16px system-ui;min-height:44px}
 #view{position:fixed;inset:0;z-index:9;overflow:auto;background:#15181c;padding:12px}#view img{display:block;width:100%;max-width:700px;margin:12px auto}#view button{position:sticky;top:0}
+.rd{border-top:2px solid var(--line);padding:12px 0 4px;margin-top:10px}.rd b{display:block}.rd small{color:var(--soft);font-size:14px}.left{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--field);font-weight:600;color:var(--good)}.left span:last-child{text-align:right}
+.who{padding:10px 0;border-top:1px solid var(--field)}.who:first-of-type{border-top:0;padding-top:0}.who p{margin:0;display:flex;justify-content:space-between;gap:12px}.who small{color:var(--soft);font-size:14px}.who .ok{color:var(--good)}#s_day .go{margin-top:12px}#s_day label{margin:12px 0 0}
 .ph p{margin:0 0 8px;color:var(--soft);font-size:15px}.ph+.ph{margin-top:14px}
 .plus{color:var(--good)}[hidden]{display:none!important}
 </style></head><body><main id="app" hidden>
@@ -52,20 +54,21 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <label>Автомобиль<select id="r_car"></select></label>
 <div class="two"><label>Дата<input type="date" id="r_date"></label><label>Время рейса<input type="time" id="r_time"></label></div>
 <label>Занято мест<select id="r_taken"></select></label></section>
-<section><h2>Оплата пассажиров</h2><div id="pays"></div><p class="hint" id="r_hint" hidden></p></section>
-<section><label>Зарплата водителя за рейс, дин<input id="r_salary" inputmode="decimal" autocomplete="off"></label>
-<label>Комментарий<input id="r_comment" maxlength="200" autocomplete="off"></label></section>
+<section><h2>Пассажиры</h2><div id="ppl"></div></section>
+<section><h2>Оплата</h2><label>Динары, всего<input id="r_rsd" inputmode="decimal" autocomplete="off" placeholder="0"></label><div id="pays"></div><p class="hint" id="r_hint" hidden></p></section>
+<section><label>Комментарий<input id="r_comment" maxlength="200" autocomplete="off"></label></section>
 <section class="res" id="r_res"></section><button class="go">Записать рейс</button></form>
 <form id="cost" novalidate hidden>
+<section><label>Рейс<select id="c_ride"></select></label><p class="hint" id="c_info" hidden></p></section>
 <section><button type="button" class="ghost" id="shot">Фото чека</button><input type="file" id="file" accept="image/*" hidden><div id="thumb" hidden><img alt="Чек"><button type="button">Убрать фото</button></div><p class="hint" id="c_hint" hidden></p></section>
 <section><label>Тип<select id="c_category"></select></label>
 <div class="sum"><label>Сумма<input id="c_amount" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>Валюта<select id="c_currency"></select></label></div>
 <label>Комментарий<input id="c_comment" maxlength="200" autocomplete="off"></label></section>
-<section><div class="two"><label>Водитель<select id="c_driver"></select></label><label>Дата<input type="date" id="c_date"></label></div>
+<section id="c_self"><div class="two"><label>Водитель<select id="c_driver"></select></label><label>Дата<input type="date" id="c_date"></label></div>
 <label>Автомобиль<select id="c_car"></select></label></section>
-<button class="go">Записать</button></form>
-<div id="sum" hidden><section><label>Период<select id="s_kind"><option value="day">Сегодня</option><option value="week">Эта неделя</option><option value="month">Этот месяц</option></select></label></section>
-<section class="res" id="s_res"></section><section id="s_photos" hidden></section><section id="s_list"></section></div>
+<section class="res" id="c_res" hidden></section><button class="go">Записать</button></form>
+<div id="sum" hidden><section><label>Период<select id="s_kind"><option value="day">Сегодня</option><option value="yesterday">Вчера</option><option value="week">Эта неделя</option><option value="month">Этот месяц</option></select></label></section>
+<section class="res" id="s_res"></section><section id="s_day" hidden></section><section id="s_photos" hidden></section><section id="s_list"></section></div>
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
@@ -87,53 +90,69 @@ async function api(body){
 }
 const fill=(id,list,pick,empty)=>{const o=list.map(v=>{const[x,t]=Array.isArray(v)?v:[v,v];return el("option",{value:x,textContent:t})});
   if(empty)o.unshift(el("option",{value:"",textContent:empty}));$(id).replaceChildren(...o);$(id).value=pick??(empty?"":o[0].value);if($(id).selectedIndex<0)$(id).selectedIndex=0};
-let F,pays=[],auto=true,nonce={};
+let F,ppl=[],pays=[],auto=true,rsdAuto=true,nonce={},recent=[];
 const today=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Belgrade"});
 const car=()=>F.cars.find(c=>c.name===$("r_car").value);
-const people=()=>pays.reduce((a,p)=>a+p.n,0);
+const sum=l=>l.reduce((a,p)=>a+p.n,0);
 function seats(){const c=car(),was=$("r_taken").value;
   fill("r_taken",Array.from({length:(c?.seats||0)+1},(_,i)=>[i,c?`${i} из ${c.seats}`:"Сначала выбери автомобиль"]),0);
-  $("r_taken").value=String(Math.min(auto?people():+was,c?.seats||0))}
+  $("r_taken").value=String(Math.min(auto?sum(ppl):+was,c?.seats||0))}
+// Динары считаем сами: кто не платил евро или рублями, платит динарами. Первыми в другой валюте считаем взрослых
+function dinars(){let other=sum(pays),s=0;for(const p of ppl){const k=Math.min(other,p.n);other-=k;s+=(p.n-k)*p.price}return s}
 function total(){
-  if(auto)$("r_taken").value=String(Math.min(people(),car()?.seats||0));
-  const inc={};for(const p of pays)if(p.n)inc[p.currency]=(inc[p.currency]||0)+p.n*p.price;
-  const sal=num($("r_salary").value),both=(inc.RSD||0)+(inc.EUR||0)*F.rate-sal;
-  const parts=Object.entries(inc).map(([c,n])=>fmt(n,c)).join(" + ")||"0 дин";
-  result($("r_res"),[["Пришло",parts],["Зарплата",sal?"−"+fmt(sal,"RSD"):"нет"]],"Осталось с рейса",both,inc.RUB||0);
-  const t=+$("r_taken").value,n=people(),c=car();
-  const h=c&&n>c.seats?`Оплат ${n}, а мест в машине ${c.seats}`:c&&n&&n!==t?`Занято мест ${t}, а оплатили ${n}`:"";
+  if(auto)$("r_taken").value=String(Math.min(sum(ppl),car()?.seats||0));
+  if(rsdAuto)$("r_rsd").value=dinars()||"";
+  const inc={RSD:num($("r_rsd").value)};for(const p of pays)if(p.n)inc[p.currency]=p.n*p.price;
+  const parts=Object.entries(inc).filter(([,n])=>n).map(([c,n])=>fmt(n,c)).join(" + ")||"0 дин";
+  result($("r_res"),[["Оплата",parts]],"Доход рейса",inc.RSD+(inc.EUR||0)*F.rate,inc.RUB||0);
+  const t=+$("r_taken").value,n=sum(ppl),o=sum(pays),c=car();
+  const h=o>n?`Евро и рублями платят ${o}, а едет ${n}`:c&&n>c.seats?`Пассажиров ${n}, а мест в машине ${c.seats}`:c&&n&&n!==t?`Занято мест ${t}, а пассажиров ${n}`:n?`Динарами платят: ${n-o} чел.`:"";
   $("r_hint").textContent=h;$("r_hint").hidden=!h}
 function result(box,lines,name,rsd,rub){
   const line=(a,b,k="")=>el("p",{className:k},el("span",{textContent:a}),el("span",{textContent:b}));
   box.classList.toggle("minus",rsd<0);
   box.replaceChildren(...lines.map(l=>line(...l)),line(name,fmt(rsd,"RSD"),"big"),line("В евро",fmt(rsd/F.rate,"EUR")),...(rub?[line("И отдельно рублями",fmt(rub,"RUB"))]:[]))}
-function drawPays(){
-  $("pays").replaceChildren(...pays.map(p=>{
+function drawList(id,list){
+  $(id).replaceChildren(...list.map(p=>{
     const n=el("span",{textContent:p.n}),pr=el("input",{inputMode:"decimal",value:p.price||"",placeholder:"цена",ariaLabel:"Цена, "+p.label});
     pr.oninput=()=>{p.price=num(pr.value);total()};
     const b=(t,d,a)=>el("button",{type:"button",textContent:t,ariaLabel:`${a}: ${p.label}`,onclick(){p.n=Math.max(0,Math.min(99,p.n+d));n.textContent=p.n;nonce.ride=null;total()}});
     return el("div",{className:"pay"},el("div",{},el("b",{textContent:p.label}),el("div",{className:"pr"},"по",pr,SIGN[p.currency])),el("div",{className:"step"},b("−",-1,"Меньше"),n,b("+",1,"Больше")))}))}
-function resetRide(){const viza=$("r_category").value==="Визараны";pays=F.fares.map(f=>({...f,n:0,price:viza?f.price:0}));auto=true;drawPays();total()}
+function resetRide(){const v=$("r_category").value==="Визараны",P=F.prices,row=(label,currency,price)=>({label,currency,n:0,price:v?price:0});
+  ppl=[row("Взрослые","RSD",P.adult),row("Дети","RSD",P.child)];pays=[row("Евро","EUR",P.eur),row("Перевод рублями","RUB",P.rub)];
+  auto=rsdAuto=true;drawList("ppl",ppl);drawList("pays",pays);total()}
+const ru=d=>d.split("-").reverse().slice(0,2).join(".");
+const net=t=>["RSD","EUR"].reduce((a,c)=>a+((t[c]?.income||0)+(t[c]?.topup||0)-(t[c]?.expense||0))*(c==="EUR"?F.rate:1),0);
+const rub=t=>t.RUB?t.RUB.income+t.RUB.topup-t.RUB.expense:0;
+const cur=(t,k)=>Object.entries(t).filter(([,x])=>x[k]).map(([c,x])=>fmt(x[k],c)).join(" + ")||"0 дин";
+// Выбранный рейс держится, пока его не сменят
+function setRides(list,pick=$("c_ride").value){recent=list;
+  fill("c_ride",[["","Без рейса, заполнить заново"],...list.map(r=>[r.key,`${ru(r.date)}, ${r.time} · ${r.category} · ${r.driver}`])],pick);useRide()}
+function useRide(){const r=recent.find(x=>x.key===$("c_ride").value);mem.set("ride",r?.key||"");
+  $("c_self").hidden=!!r;$("c_info").hidden=$("c_res").hidden=!r;
+  if(r){$("c_info").textContent=`${r.driver}, ${r.car}, занято ${r.taken} из ${r.seats}`;
+    result($("c_res"),[["Доход рейса",cur(r.totals,"income")],["Расходы рейса",cur(r.totals,"expense")]],"Осталось с рейса",net(r.totals),rub(r.totals))}}
 function tab(t){for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.t===t);
   for(const x of["ride","cost","sum"])$(x).hidden=x!==t;msg("");scrollTo(0,0);if(t==="sum")load()}
 document.querySelector("nav").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
 $("r_car").onchange=()=>{seats();total()};$("r_taken").onchange=()=>{auto=false;total()};
-$("r_category").onchange=resetRide;$("r_salary").oninput=total;
+$("r_category").onchange=resetRide;$("r_rsd").oninput=()=>{rsdAuto=$("r_rsd").value.trim()==="";total()};
+$("c_ride").onchange=useRide;$("c_category").onchange=()=>{if($("c_category").value==="Зарплата"&&!$("c_amount").value){$("c_amount").value=F.salary;$("c_currency").value="RSD"}};
 for(const f of["ride","cost"])$(f).addEventListener("input",()=>{nonce[f]=null;if($("msg").className)msg("")});
 async function send(form,body,ok,done){
   const b=$(form).querySelector(".go");nonce[form]??=Date.now()*100+Math.floor(Math.random()*100);b.disabled=true;msg("Записываю…");
-  try{await api({...body,nonce:nonce[form]});nonce[form]=null;mem.set("driver",body.driver);if(body.car)mem.set("car",body.car);
-    for(const k of["driver","car"])for(const q of["r_","c_"])if(!$(q+k).value&&body[k])$(q+k).value=body[k];seats();done();msg(ok);tg?.HapticFeedback?.notificationOccurred("success")}
+  try{const r=await api({...body,nonce:nonce[form]});nonce[form]=null;if(!body.ride)mem.set("driver",body.driver);if(body.car&&!body.ride)mem.set("car",body.car);
+    for(const k of["driver","car"])for(const q of["r_","c_"])if(!$(q+k).value&&body[k])$(q+k).value=body[k];seats();done();if(r.recent)setRides(r.recent,r.key||undefined);msg(ok);tg?.HapticFeedback?.notificationOccurred("success")}
   catch(x){msg(x.message,true)}b.disabled=false}
-$("ride").onsubmit=e=>{e.preventDefault();
-  const p=pays.filter(x=>x.n),d={action:"ride",driver:$("r_driver").value,car:$("r_car").value,category:$("r_category").value,date:$("r_date").value,time:$("r_time").value,
-    taken:+$("r_taken").value,pays:p.map(({label,n,price,currency})=>({label,n,price,currency})),salary:num($("r_salary").value),comment:$("r_comment").value};
-  const miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.date?"Укажи дату":!d.time?"Укажи время рейса":!p.length?"Добавь оплату пассажиров":p.some(x=>!(x.price>0))?"Впиши цену для каждой оплаты":"";
+$("ride").onsubmit=e=>{e.preventDefault();const[A,K]=ppl,[E,R]=pays;
+  const d={action:"trip",driver:$("r_driver").value,car:$("r_car").value,category:$("r_category").value,date:$("r_date").value,time:$("r_time").value,taken:+$("r_taken").value,
+    adults:A.n,kids:K.n,rsd:num($("r_rsd").value),eur:{n:E.n,price:E.price},rub:{n:R.n,price:R.price},comment:$("r_comment").value};
+  const n=A.n+K.n,o=E.n+R.n,miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.date?"Укажи дату":!d.time?"Укажи время рейса":!n?"Укажи пассажиров":o>n?"Евро и рублями платит больше людей, чем едет":pays.some(x=>x.n&&!(x.price>0))?"Впиши цену для евро и рублей":n>o&&!(d.rsd>0)?"Впиши, сколько заплатили динарами":"";
   if(miss)return msg(miss,true);
-  send("ride",d,`Рейс ${d.time} записан`,()=>{$("r_time").value=$("r_comment").value="";$("r_salary").value=F.salary;resetRide()})};
+  send("ride",d,`Рейс ${d.time} записан. Расходы по нему вноси во вкладке «Расход»`,()=>{$("r_time").value=$("r_comment").value="";resetRide()})};
 $("cost").onsubmit=e=>{e.preventDefault();
-  const d={action:"save",category:$("c_category").value,amount:num($("c_amount").value),currency:$("c_currency").value,comment:$("c_comment").value,driver:$("c_driver").value,car:$("c_car").value,date:$("c_date").value,image:shot};
-  const miss=!d.category?"Выбери тип":!(d.amount>0)?"Впиши сумму":!d.driver?"Выбери водителя":!d.date?"Укажи дату":"";
+  const d={action:"cost",ride:$("c_ride").value,category:$("c_category").value,amount:num($("c_amount").value),currency:$("c_currency").value,comment:$("c_comment").value,driver:$("c_driver").value,car:$("c_car").value,date:$("c_date").value,image:shot};
+  const miss=!d.category?"Выбери тип":!(d.amount>0)?"Впиши сумму":d.ride?"":!d.driver?"Выбери водителя":!d.date?"Укажи дату":"";
   if(miss)return msg(miss,true);
   send("cost",d,`Записал: ${d.category}, ${fmt(d.amount,d.currency)}`,()=>{$("c_amount").value=$("c_comment").value=$("c_category").value="";$("c_hint").hidden=true;setShot("")})};
 let shot="";const setShot=s=>{shot=s;nonce.cost=null;$("thumb").hidden=!s;if(s)$("thumb").firstChild.src="data:image/jpeg;base64,"+s};
@@ -149,30 +168,44 @@ $("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f
     $("c_hint").textContent="Заполнил с чека. Проверь сумму и нажми «Записать». Фото сохранится вместе с расходом";$("c_hint").hidden=false}
   catch(x){msg(x.message,true)}$("shot").disabled=false;$("shot").textContent="Фото чека"};
 let seq=0;
+function entry(x){const plus=x.kind==="income",row=el("div",{className:"row"},el("span",{textContent:x.category}),el("span",{className:plus?"plus":"",textContent:(plus?"+":"−")+fmt(+x.amount,x.currency)}),
+    el("small",{textContent:(x.ride_key?[x.note]:[ru(x.entry_date),x.ride_time,x.car,x.note,x.author]).filter(Boolean).join(" · ")}));
+  const acts=el("div",{className:"acts"});if(x.photo||x.mine)row.append(acts);
+  if(x.photo){const s=el("button",{type:"button",className:"see",textContent:"Фото чека"});s.onclick=async()=>{s.disabled=true;try{$("view").lastChild.src=(await api({action:"photo",id:x.id})).url;$("view").hidden=false}catch(e){msg(e.message,true)}s.disabled=false};acts.append(s)}
+  if(x.mine){const d=el("button",{type:"button",className:"del",textContent:"Удалить"});d.onclick=async()=>{
+    if(!d.dataset.y){d.dataset.y=1;d.textContent="Точно удалить?";return}
+    d.disabled=true;try{setRides((await api({action:"delete",id:x.id})).recent);load()}catch(e){msg(e.message,true);d.disabled=false}};acts.append(d)}
+  return row}
+function tally(rows){const t={};for(const r of rows){const x=t[r.currency]??={income:0,topup:0,expense:0};x[r.kind==="expense"?"expense":r.category===F.topup?"topup":"income"]+=+r.amount}return t}
+const leftText=t=>fmt(net(t),"RSD")+(rub(t)?" и "+fmt(rub(t),"RUB"):"");
+function dayBox(day){$("s_day").hidden=!day;if(!day)return;
+  const who=el("select",{},...F.drivers.map(x=>el("option",{value:x,textContent:x})));who.value=mem.get("me")||mem.get("driver")||F.drivers[0];
+  const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);b.disabled=!!p?.closed;b.textContent=p?.closed?"День завершён":"Завершить день"};name();who.onchange=name;
+  b.onclick=async()=>{b.disabled=true;try{await api({action:"close",driver:who.value,day:day.date});mem.set("me",who.value);await load();msg(`День завершён: ${who.value}`);tg?.HapticFeedback?.notificationOccurred("success")}catch(e){msg(e.message,true);b.disabled=false}};
+  $("s_day").replaceChildren(el("h2",{textContent:`День ${ru(day.date)}`}),...day.drivers.map(p=>el("div",{className:"who"},
+    el("p",{},el("b",{textContent:p.name}),el("span",{textContent:p.count?leftText(p.totals):"нет записей"})),
+    el("small",{className:p.closed?"ok":"",textContent:p.closed?`День завершён в ${p.closed}`:p.reopened?"После завершения добавлены записи, заверши ещё раз":"День ещё не завершён"}))),
+    el("label",{},"Кто завершает",who),b)}
 async function load(){const my=++seq;$("s_list").replaceChildren("Загрузка…");
   try{const r=await api({action:"list",kind:$("s_kind").value});if(my!==seq)return;
-    const cur=k=>Object.entries(r.totals).filter(([,t])=>t[k]).map(([c,t])=>fmt(t[k],c)).join(" + ");
-    const g=k=>(r.totals.RSD?.[k]||0)+(r.totals.EUR?.[k]||0)*F.rate,R=r.totals.RUB;
-    result($("s_res"),[["Доход",cur("income")||"0 дин"],...(cur("topup")?[["Пополнение",cur("topup")]]:[]),["Расход",cur("expense")||"0 дин"]],"Остаток",g("income")+g("topup")-g("expense"),R?R.income+R.topup-R.expense:0);
+    result($("s_res"),[["Доход",cur(r.totals,"income")],...(Object.values(r.totals).some(t=>t.topup)?[["Пополнение",cur(r.totals,"topup")]]:[]),["Расход",cur(r.totals,"expense")]],"Остаток",net(r.totals),rub(r.totals));
+    dayBox(r.day);
     $("s_photos").hidden=!r.photos.length;
     $("s_photos").replaceChildren(el("h2",{textContent:"Фото чеков"}),...r.photos.map(p=>{const b=el("button",{type:"button",className:"ghost",textContent:"Выгрузить архивом"});
       b.onclick=async()=>{b.disabled=true;b.textContent="Собираю архив…";try{await api({action:"export",month:p.month});msg("Архив пришёл в чат с ботом")}catch(e){msg(e.message,true)}b.disabled=false;b.textContent="Выгрузить архивом"};
       return el("div",{className:"ph"},el("p",{},`За ${p.title}: ${p.count} фото, хранятся до ${p.until}`),b)}));
-    $("s_list").replaceChildren(el("h2",{textContent:"Записи"}),...(r.rows.length?r.rows.map(x=>{
-      const plus=x.kind==="income",row=el("div",{className:"row"},el("span",{textContent:x.category}),el("span",{className:plus?"plus":"",textContent:(plus?"+":"−")+fmt(+x.amount,x.currency)}),
-        el("small",{textContent:[x.entry_date.split("-").reverse().slice(0,2).join("."),x.ride_time,x.car,x.seats_total&&`${x.seats_taken} из ${x.seats_total}`,x.note,x.author].filter(Boolean).join(" · ")}));
-      const acts=el("div",{className:"acts"});if(x.photo||x.mine)row.append(acts);
-      if(x.photo){const s=el("button",{type:"button",className:"see",textContent:"Фото чека"});s.onclick=async()=>{s.disabled=true;try{$("view").lastChild.src=(await api({action:"photo",id:x.id})).url;$("view").hidden=false}catch(e){msg(e.message,true)}s.disabled=false};acts.append(s)}
-      if(x.mine){const d=el("button",{type:"button",className:"del",textContent:"Удалить"});d.onclick=async()=>{
-        if(!d.dataset.y){d.dataset.y=1;d.textContent="Точно удалить?";return}
-        d.disabled=true;try{await api({action:"delete",id:x.id});load()}catch(e){msg(e.message,true);d.disabled=false}};acts.append(d)}
-      return row}):["Записей пока нет"]))}
+    const rides=new Map(),other=[];for(const x of r.rows)x.ride_key?rides.set(x.ride_key,[...(rides.get(x.ride_key)||[]),x]):other.push(x);
+    $("s_list").replaceChildren(el("h2",{textContent:"Записи"}),...(r.rows.length?[]:["Записей пока нет"]),
+      ...[...rides.values()].map(g=>{const m=g.find(x=>x.seats_total)||g[0],t=tally(g);return el("div",{className:"rd"},
+        el("b",{textContent:`${ru(m.entry_date)}, ${m.ride_time} · ${m.kind==="income"?m.category:"Рейс"}`}),el("small",{textContent:[m.author,m.car,m.seats_total&&`занято ${m.seats_taken} из ${m.seats_total}`].filter(Boolean).join(" · ")}),
+        ...g.map(entry),el("div",{className:"left"},el("span",{textContent:"Осталось с рейса"}),el("span",{textContent:leftText(t)})))}),
+      ...(rides.size&&other.length?[el("div",{className:"rd"},el("b",{textContent:"Без рейса"}),...other.map(entry))]:other.map(entry)))}
   catch(x){if(my===seq){$("s_list").replaceChildren("Не загрузилось");msg(x.message,true)}}}
 $("s_kind").onchange=load;
 api({action:"form"}).then(f=>{F=f;
   for(const p of["r","c"]){fill(p+"_driver",f.drivers,mem.get("driver"),"Выбери");fill(p+"_car",f.cars.map(c=>c.name),mem.get("car"),"Выбери");$(p+"_date").value=today()}
-  fill("r_category",f.rides);$("r_salary").value=f.salary;
+  fill("r_category",f.rides);
   const g=(l,v)=>{const o=el("optgroup",{label:l});o.append(...v.map(x=>el("option",{value:x,textContent:x})));return o};
   $("c_category").replaceChildren(el("option",{value:"",textContent:"Выбери"}),g("Расход",f.categories),g("Плюс к балансу",[f.topup]));
-  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();$("app").hidden=false;tab(new URLSearchParams(location.search).get("t")==="sum"?"sum":"ride")}).catch(x=>msg(x.message,true));
+  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();setRides(f.recent,mem.get("ride")||"");$("app").hidden=false;tab(new URLSearchParams(location.search).get("t")==="sum"?"sum":"ride")}).catch(x=>msg(x.message,true));
 </script></body></html>
