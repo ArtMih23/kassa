@@ -2,9 +2,9 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><title>Касса</title>
-<script>/* Телефон мог достать из памяти старую копию: если новая версия уже известна, переходим к ней до того, как что-то нарисуется */(()=>{try{const v=localStorage.getItem("app_ver"),q=new URLSearchParams(location.search);if(+v>17&&q.get("v")!==v){q.set("v",v);document.documentElement.style.visibility="hidden";location.replace(location.pathname+"?"+q+location.hash)}}catch{}})()</script>
+<script>/* Телефон мог достать из памяти старую копию: если новая версия уже известна, переходим к ней до того, как что-то нарисуется */(()=>{try{const v=localStorage.getItem("app_ver"),q=new URLSearchParams(location.search);if(+v>18&&q.get("v")!==v){q.set("v",v);document.documentElement.style.visibility="hidden";location.replace(location.pathname+"?"+q+location.hash)}}catch{}})()</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=17"+location.hash)</script>
+<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=18"+location.hash)</script>
 <style>
 :root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
 *{box-sizing:border-box}
@@ -87,7 +87,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 // Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
-const V="17";
+const V="18";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
@@ -225,13 +225,15 @@ function entry(x){const plus=x.kind==="income",row=el("div",{className:"row"},el
 function tally(rows){const t={};for(const r of rows){const x=t[r.currency]??={income:0,topup:0,expense:0};x[r.kind==="expense"?"expense":r.category===F.topup?"topup":"income"]+=+r.amount}return t}
 const leftText=t=>left(t).filter((x,i,l)=>x[2]||l.length===1).map(([,c,n])=>fmt(n,c)).join(", ")||"0 дин";
 function dayBox(day){$("s_day").hidden=!day;if(!day)return;
-  const who=el("select",{},...F.drivers.map(x=>el("option",{value:x,textContent:x})));who.value=mem.get("me")||mem.get("driver")||F.drivers[0];
-  const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);if(!day.drivers.some(x=>x.count)){b.disabled=true;b.textContent="Записей за этот день нет";return}b.disabled=!!p?.closed;b.textContent=p?.closed?"День завершён":"Завершить день"};name();who.onchange=name;
-  b.onclick=async()=>{b.disabled=true;b.textContent="Отправляю таблицу…";try{await api({action:"close",driver:who.value,day:day.date});mem.set("me",who.value);await load();msg("День завершён, таблица Excel отправлена в группу");tg?.HapticFeedback?.notificationOccurred("success")}catch(e){msg(e.message,true);name()}};
+  const who=el("select",{},...(F.me?[F.me]:F.free).map(x=>el("option",{value:x,textContent:x})));
+  // Имя закреплено за Телеграмом: чужой день отсюда не завершить. Выбор только в первый раз
+  if(!F.me&&F.free.length>1)who.prepend(el("option",{value:"",textContent:"Выбери своё имя"})),who.value="";
+  const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);if(!day.drivers.some(x=>x.count)){b.disabled=true;b.textContent="Записей за этот день нет";return}if(!who.value){b.disabled=true;b.textContent=F.free.length?"Сначала выбери своё имя":"Все водители уже закреплены";return}b.disabled=!!p?.closed;b.textContent=p?.closed?"Твой день завершён":"Завершить мой день"};name();who.onchange=name;
+  b.onclick=async()=>{b.disabled=true;b.textContent="Отправляю таблицу…";try{F.me=(await api({action:"close",driver:who.value,day:day.date})).me;await load();msg("День завершён, таблица Excel отправлена в группу");tg?.HapticFeedback?.notificationOccurred("success")}catch(e){msg(e.message,true);name()}};
   $("s_day").replaceChildren(el("h2",{textContent:`День ${ru(day.date)}`}),...day.drivers.map(p=>el("div",{className:"who"},
     el("p",{},el("b",{textContent:p.name}),el("span",{textContent:p.count?leftText(p.totals):"нет записей"})),
     el("small",{className:p.closed?"ok":"",textContent:p.closed?`День завершён в ${p.closed}`:p.reopened?"После завершения добавлены записи, заверши ещё раз":"День ещё не завершён"}))),
-    el("label",{},"Кто завершает",who),b,el("p",{className:"hint",textContent:"Общая таблица Excel сразу уйдёт в «Работа/График»"}))}
+    ...(F.me?[]:[el("label",{},"Кто ты? Выбери один раз, имя закрепится за твоим Телеграмом",who)]),b,el("p",{className:"hint",textContent:"Общая таблица Excel сразу уйдёт в «Работа/График»"}))}
 async function load(){const my=++seq;$("s_list").replaceChildren("Загрузка…");
   try{const r=await api({action:"list",kind:$("s_kind").value});if(my!==seq)return;
     result($("s_res"),[["Доход",cur(r.totals,"income")],...(Object.values(r.totals).some(t=>t.topup)?[["Пополнение",cur(r.totals,"topup")]]:[]),["Расход",cur(r.totals,"expense")]],"Остаток",r.totals);
