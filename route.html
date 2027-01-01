@@ -7,7 +7,9 @@
 :root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
 *{box-sizing:border-box}
 html{background:var(--road)}
-body{margin:0;min-height:100vh;background:var(--road) url(bg.svg) center 84px repeat;color:var(--text);font:17px/1.35 system-ui,sans-serif}
+body{margin:0;min-height:100vh;color:var(--text);font:17px/1.35 system-ui,sans-serif}
+/* Фон размыт, чтобы не спорил с карточками; машинки сверху остаются чёткими */
+body::before{content:"";position:fixed;inset:-24px;z-index:-1;background:url(bg.svg) center 108px repeat;filter:blur(4px);pointer-events:none}
 main{max-width:540px;margin:auto;padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
 .top{display:block;width:100%;height:auto;margin:2px 0 10px;background:var(--road)}
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--card);margin-bottom:12px}
@@ -67,7 +69,7 @@ h1{font-size:22px;margin:2px 2px 12px}.drv{border-top:2px solid var(--line);padd
 <section class="res" id="res" hidden></section>
 </main><p id="msg" role="status">Загрузка…</p>
 <script>
-const V="13",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
+const V="14",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
 try{tg.setHeaderColor("#23272e");tg.setBackgroundColor("#23272e");tg.setBottomBarColor?.("#23272e")}catch{}
