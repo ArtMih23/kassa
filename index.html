@@ -69,10 +69,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <section id="c_self"><div class="two"><label>Водитель<select id="c_driver"></select></label><label>Дата<input type="date" id="c_date"></label></div>
 <label>Автомобиль<select id="c_car"></select></label></section>
 <section class="res" id="c_res" hidden></section><button class="go">Записать</button></form>
-<div id="sum" hidden><section><label>Период<select id="s_kind"><option value="day">Сегодня</option><option value="yesterday">Вчера</option><option value="week">Эта неделя</option><option value="month">Этот месяц</option></select></label></section>
+<div id="sum" hidden><section><label>Период<select id="s_kind"><option value="day">Сегодня</option><option value="yesterday">Вчера</option><option value="tomorrow">Завтра</option><option value="week">Эта неделя</option><option value="month">Этот месяц</option></select></label></section>
 <section class="res" id="s_res"></section><section id="s_day" hidden></section><section id="s_photos" hidden></section><section id="s_list"></section></div>
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
+// Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
+const V="7";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
@@ -212,6 +214,8 @@ async function load(){const my=++seq;$("s_list").replaceChildren("Загрузк
   catch(x){if(my===seq){$("s_list").replaceChildren("Не загрузилось");msg(x.message,true)}}}
 $("s_kind").onchange=load;
 api({action:"form"}).then(f=>{F=f;
+  const q=new URLSearchParams(location.search);
+  if(f.version&&f.version!==V&&q.get("v")!==f.version){q.set("v",f.version);location.replace(location.pathname+"?"+q+location.hash);return}
   for(const p of["r","c"]){fill(p+"_driver",f.drivers,mem.get("driver"),"Выбери");fill(p+"_car",f.cars.map(c=>c.name),mem.get("car"),"Выбери");$(p+"_date").value=today()}
   fill("r_category",f.rides);
   const g=(l,v)=>{const o=el("optgroup",{label:l});o.append(...v.map(x=>el("option",{value:x,textContent:x})));return o};
