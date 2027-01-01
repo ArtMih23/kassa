@@ -39,6 +39,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #msg.e{background:var(--bad)}#msg:empty{display:none}
 .row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--field)}
 .row small{color:var(--soft);font-size:14px}.row .del{justify-self:end;border:0;background:none;color:var(--bad);font:14px system-ui;padding:8px 0 8px 16px}
+.acts{display:flex;justify-content:flex-end;gap:4px;grid-column:1/-1}.row .see{border:0;background:none;color:var(--line);font:14px system-ui;padding:8px 0;margin-right:auto}
+#thumb{display:flex;align-items:center;gap:12px;margin-top:12px}#thumb img{width:64px;height:80px;object-fit:cover;border-radius:8px}#thumb button{border:0;background:none;color:var(--bad);font:16px system-ui;min-height:44px}
+#view{position:fixed;inset:0;z-index:9;overflow:auto;background:#15181c;padding:12px}#view img{display:block;width:100%;max-width:700px;margin:12px auto}#view button{position:sticky;top:0}
+.ph p{margin:0 0 8px;color:var(--soft);font-size:15px}.ph+.ph{margin-top:14px}
 .plus{color:var(--good)}[hidden]{display:none!important}
 </style></head><body><main id="app" hidden>
 <img src="cars.svg" alt="" class="top">
@@ -53,7 +57,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <label>Комментарий<input id="r_comment" maxlength="200" autocomplete="off"></label></section>
 <section class="res" id="r_res"></section><button class="go">Записать рейс</button></form>
 <form id="cost" novalidate hidden>
-<section><button type="button" class="ghost" id="shot">Фото чека</button><input type="file" id="file" accept="image/*" hidden><p class="hint" id="c_hint" hidden></p></section>
+<section><button type="button" class="ghost" id="shot">Фото чека</button><input type="file" id="file" accept="image/*" hidden><div id="thumb" hidden><img alt="Чек"><button type="button">Убрать фото</button></div><p class="hint" id="c_hint" hidden></p></section>
 <section><label>Тип<select id="c_category"></select></label>
 <div class="sum"><label>Сумма<input id="c_amount" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>Валюта<select id="c_currency"></select></label></div>
 <label>Комментарий<input id="c_comment" maxlength="200" autocomplete="off"></label></section>
@@ -61,8 +65,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <label>Автомобиль<select id="c_car"></select></label></section>
 <button class="go">Записать</button></form>
 <div id="sum" hidden><section><label>Период<select id="s_kind"><option value="day">Сегодня</option><option value="week">Эта неделя</option><option value="month">Этот месяц</option></select></label></section>
-<section class="res" id="s_res"></section><section id="s_list"></section></div>
-</main><p id="msg" role="status">Загрузка…</p>
+<section class="res" id="s_res"></section><section id="s_photos" hidden></section><section id="s_list"></section></div>
+</main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
@@ -128,18 +132,21 @@ $("ride").onsubmit=e=>{e.preventDefault();
   if(miss)return msg(miss,true);
   send("ride",d,`Рейс ${d.time} записан`,()=>{$("r_time").value=$("r_comment").value="";$("r_salary").value=F.salary;resetRide()})};
 $("cost").onsubmit=e=>{e.preventDefault();
-  const d={action:"save",category:$("c_category").value,amount:num($("c_amount").value),currency:$("c_currency").value,comment:$("c_comment").value,driver:$("c_driver").value,car:$("c_car").value,date:$("c_date").value};
+  const d={action:"save",category:$("c_category").value,amount:num($("c_amount").value),currency:$("c_currency").value,comment:$("c_comment").value,driver:$("c_driver").value,car:$("c_car").value,date:$("c_date").value,image:shot};
   const miss=!d.category?"Выбери тип":!(d.amount>0)?"Впиши сумму":!d.driver?"Выбери водителя":!d.date?"Укажи дату":"";
   if(miss)return msg(miss,true);
-  send("cost",d,`Записал: ${d.category}, ${fmt(d.amount,d.currency)}`,()=>{$("c_amount").value=$("c_comment").value=$("c_category").value="";$("c_hint").hidden=true})};
+  send("cost",d,`Записал: ${d.category}, ${fmt(d.amount,d.currency)}`,()=>{$("c_amount").value=$("c_comment").value=$("c_category").value="";$("c_hint").hidden=true;setShot("")})};
+let shot="";const setShot=s=>{shot=s;nonce.cost=null;$("thumb").hidden=!s;if(s)$("thumb").firstChild.src="data:image/jpeg;base64,"+s};
+$("thumb").lastChild.onclick=()=>{setShot("");$("c_hint").hidden=true};
+$("view").firstChild.onclick=()=>{$("view").hidden=true;$("view").lastChild.removeAttribute("src")};
 $("shot").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;
   $("shot").disabled=true;$("shot").textContent="Читаю чек…";msg("");
   try{const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),c=el("canvas",{width:im.width*k,height:im.height*k});
     c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-    const r=await api({action:"receipt",image:c.toDataURL("image/jpeg",.85).split(",")[1]});
+    setShot(c.toDataURL("image/jpeg",.85).split(",")[1]);const r=await api({action:"receipt",image:shot});
     $("c_amount").value=r.amount;$("c_currency").value=r.currency;$("c_category").value=r.category;$("c_comment").value=r.note;if(r.date)$("c_date").value=r.date;nonce.cost=null;
-    $("c_hint").textContent="Заполнил с чека. Проверь сумму и нажми «Записать»";$("c_hint").hidden=false}
+    $("c_hint").textContent="Заполнил с чека. Проверь сумму и нажми «Записать». Фото сохранится вместе с расходом";$("c_hint").hidden=false}
   catch(x){msg(x.message,true)}$("shot").disabled=false;$("shot").textContent="Фото чека"};
 let seq=0;
 async function load(){const my=++seq;$("s_list").replaceChildren("Загрузка…");
@@ -147,12 +154,18 @@ async function load(){const my=++seq;$("s_list").replaceChildren("Загрузк
     const cur=k=>Object.entries(r.totals).filter(([,t])=>t[k]).map(([c,t])=>fmt(t[k],c)).join(" + ");
     const g=k=>(r.totals.RSD?.[k]||0)+(r.totals.EUR?.[k]||0)*F.rate,R=r.totals.RUB;
     result($("s_res"),[["Доход",cur("income")||"0 дин"],...(cur("topup")?[["Пополнение",cur("topup")]]:[]),["Расход",cur("expense")||"0 дин"]],"Остаток",g("income")+g("topup")-g("expense"),R?R.income+R.topup-R.expense:0);
+    $("s_photos").hidden=!r.photos.length;
+    $("s_photos").replaceChildren(el("h2",{textContent:"Фото чеков"}),...r.photos.map(p=>{const b=el("button",{type:"button",className:"ghost",textContent:"Выгрузить архивом"});
+      b.onclick=async()=>{b.disabled=true;b.textContent="Собираю архив…";try{await api({action:"export",month:p.month});msg("Архив пришёл в чат с ботом")}catch(e){msg(e.message,true)}b.disabled=false;b.textContent="Выгрузить архивом"};
+      return el("div",{className:"ph"},el("p",{},`За ${p.title}: ${p.count} фото, хранятся до ${p.until}`),b)}));
     $("s_list").replaceChildren(el("h2",{textContent:"Записи"}),...(r.rows.length?r.rows.map(x=>{
       const plus=x.kind==="income",row=el("div",{className:"row"},el("span",{textContent:x.category}),el("span",{className:plus?"plus":"",textContent:(plus?"+":"−")+fmt(+x.amount,x.currency)}),
         el("small",{textContent:[x.entry_date.split("-").reverse().slice(0,2).join("."),x.ride_time,x.car,x.seats_total&&`${x.seats_taken} из ${x.seats_total}`,x.note,x.author].filter(Boolean).join(" · ")}));
+      const acts=el("div",{className:"acts"});if(x.photo||x.mine)row.append(acts);
+      if(x.photo){const s=el("button",{type:"button",className:"see",textContent:"Фото чека"});s.onclick=async()=>{s.disabled=true;try{$("view").lastChild.src=(await api({action:"photo",id:x.id})).url;$("view").hidden=false}catch(e){msg(e.message,true)}s.disabled=false};acts.append(s)}
       if(x.mine){const d=el("button",{type:"button",className:"del",textContent:"Удалить"});d.onclick=async()=>{
         if(!d.dataset.y){d.dataset.y=1;d.textContent="Точно удалить?";return}
-        d.disabled=true;try{await api({action:"delete",id:x.id});load()}catch(e){msg(e.message,true);d.disabled=false}};row.append(d)}
+        d.disabled=true;try{await api({action:"delete",id:x.id});load()}catch(e){msg(e.message,true);d.disabled=false}};acts.append(d)}
       return row}):["Записей пока нет"]))}
   catch(x){if(my===seq){$("s_list").replaceChildren("Не загрузилось");msg(x.message,true)}}}
 $("s_kind").onchange=load;
@@ -161,5 +174,5 @@ api({action:"form"}).then(f=>{F=f;
   fill("r_category",f.rides);$("r_salary").value=f.salary;
   const g=(l,v)=>{const o=el("optgroup",{label:l});o.append(...v.map(x=>el("option",{value:x,textContent:x})));return o};
   $("c_category").replaceChildren(el("option",{value:"",textContent:"Выбери"}),g("Расход",f.categories),g("Плюс к балансу",[f.topup]));
-  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();$("app").hidden=false;tab("ride")}).catch(x=>msg(x.message,true));
+  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();$("app").hidden=false;tab(new URLSearchParams(location.search).get("t")==="sum"?"sum":"ride")}).catch(x=>msg(x.message,true));
 </script></body></html>
