@@ -27,6 +27,8 @@ select{appearance:none;padding-right:34px;background:var(--field) url("data:imag
 .pay .pr input{width:88px;min-height:38px;margin:0;padding:6px 10px}
 .step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 .step button{width:44px;height:44px;border:0;border-radius:11px;background:var(--field);color:var(--line);font:600 24px/1 system-ui}
+.step button[aria-disabled=true]{color:#7d8590;background:#383f49}.no{animation:no .3s}@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@media(prefers-reduced-motion:reduce){.no{animation:none}}
+.res .cur{font-size:20px;font-weight:700;padding:2px 0}
 .go{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--line);color:var(--ink);font:700 18px system-ui,sans-serif}
 .go:disabled{opacity:.55}
 .ghost{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:none;color:var(--line);font:600 16px system-ui,sans-serif}
@@ -99,14 +101,17 @@ function seats(){const c=car(),was=$("r_taken").value;
   $("r_taken").value=String(Math.min(auto?sum(ppl):+was,c?.seats||0))}
 // Динары считаем сами: кто не платил евро или рублями, платит динарами. Первыми в другой валюте считаем взрослых
 function dinars(){let other=sum(pays),s=0;for(const p of ppl){const k=Math.min(other,p.n);other-=k;s+=(p.n-k)*p.price}return s}
+// Пассажиров не больше, чем занято мест; места ещё не выбраны вручную: не больше, чем есть в машине
+const maxPeople=()=>auto?car()?.seats??99:+$("r_taken").value;
 function total(){
   if(auto)$("r_taken").value=String(Math.min(sum(ppl),car()?.seats||0));
   if(rsdAuto)$("r_rsd").value=dinars()||"";
   const inc={RSD:num($("r_rsd").value)};for(const p of pays)if(p.n)inc[p.currency]=p.n*p.price;
-  const parts=Object.entries(inc).filter(([,n])=>n).map(([c,n])=>fmt(n,c)).join(" + ")||"0 дин";
-  result($("r_res"),[["Оплата",parts]],"Доход рейса",inc.RSD+(inc.EUR||0)*F.rate,inc.RUB||0);
+  // Сколько заплатили в каждой валюте, без пересчёта и общей суммы
+  $("r_res").replaceChildren(el("h2",{textContent:"Доход рейса"}),...[["В динарах","RSD"],["В евро","EUR"],["В рублях","RUB"]].filter(([,c])=>c==="RSD"||inc[c]).map(([a,c])=>el("p",{className:"cur"},el("span",{textContent:a}),el("span",{textContent:fmt(inc[c],c)}))));
+  for(const[list,max]of[[ppl,maxPeople()],[pays,sum(ppl)]])for(const p of list)p.plus?.setAttribute("aria-disabled",sum(list)>=max);
   const t=+$("r_taken").value,n=sum(ppl),o=sum(pays),c=car();
-  const h=o>n?`Евро и рублями платят ${o}, а едет ${n}`:c&&n>c.seats?`Пассажиров ${n}, а мест в машине ${c.seats}`:c&&n&&n!==t?`Занято мест ${t}, а пассажиров ${n}`:n?`Динарами платят: ${n-o} чел.`:"";
+  const h=o>n?`Евро и рублями платят ${o}, а едет ${n}`:n>maxPeople()?`Пассажиров ${n}, а занято мест ${t}. Убавь пассажиров`:c&&n&&n!==t?`Занято мест ${t}, а пассажиров ${n}`:n?`Динарами платят: ${n-o} чел.`:"";
   $("r_hint").textContent=h;$("r_hint").hidden=!h}
 function result(box,lines,name,rsd,rub){
   const line=(a,b,k="")=>el("p",{className:k},el("span",{textContent:a}),el("span",{textContent:b}));
@@ -116,8 +121,11 @@ function drawList(id,list){
   $(id).replaceChildren(...list.map(p=>{
     const n=el("span",{textContent:p.n}),pr=el("input",{inputMode:"decimal",value:p.price||"",placeholder:"цена",ariaLabel:"Цена, "+p.label});
     pr.oninput=()=>{p.price=num(pr.value);total()};
-    const b=(t,d,a)=>el("button",{type:"button",textContent:t,ariaLabel:`${a}: ${p.label}`,onclick(){p.n=Math.max(0,Math.min(99,p.n+d));n.textContent=p.n;nonce.ride=null;total()}});
-    return el("div",{className:"pay"},el("div",{},el("b",{textContent:p.label}),el("div",{className:"pr"},"по",pr,SIGN[p.currency])),el("div",{className:"step"},b("−",-1,"Меньше"),n,b("+",1,"Больше")))}))}
+    const b=(t,d,a)=>el("button",{type:"button",textContent:t,ariaLabel:`${a}: ${p.label}`,onclick(e){
+      if(d>0&&e.currentTarget.getAttribute("aria-disabled")==="true"){const s=e.currentTarget.closest(".step");s.classList.remove("no");void s.offsetWidth;s.classList.add("no");tg?.HapticFeedback?.notificationOccurred("error");
+        msg(list===ppl?(auto?"Больше мест в машине нет":`Занято мест ${maxPeople()}, больше пассажиров не добавить`):"Все пассажиры уже распределены",true);timer=setTimeout(()=>msg(""),2500);return}
+      msg("");p.n=Math.max(0,p.n+d);n.textContent=p.n;nonce.ride=null;total()}});
+    return el("div",{className:"pay"},el("div",{},el("b",{textContent:p.label}),el("div",{className:"pr"},"по",pr,SIGN[p.currency])),el("div",{className:"step"},b("−",-1,"Меньше"),n,p.plus=b("+",1,"Больше")))}))}
 function resetRide(){const v=$("r_category").value==="Визараны",P=F.prices,row=(label,currency,price)=>({label,currency,n:0,price:v?price:0});
   ppl=[row("Взрослые","RSD",P.adult),row("Дети","RSD",P.child)];pays=[row("Евро","EUR",P.eur),row("Перевод рублями","RUB",P.rub)];
   auto=rsdAuto=true;drawList("ppl",ppl);drawList("pays",pays);total()}
@@ -147,7 +155,7 @@ async function send(form,body,ok,done){
 $("ride").onsubmit=e=>{e.preventDefault();const[A,K]=ppl,[E,R]=pays;
   const d={action:"trip",driver:$("r_driver").value,car:$("r_car").value,category:$("r_category").value,date:$("r_date").value,time:$("r_time").value,taken:+$("r_taken").value,
     adults:A.n,kids:K.n,rsd:num($("r_rsd").value),eur:{n:E.n,price:E.price},rub:{n:R.n,price:R.price},comment:$("r_comment").value};
-  const n=A.n+K.n,o=E.n+R.n,miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.date?"Укажи дату":!d.time?"Укажи время рейса":!n?"Укажи пассажиров":o>n?"Евро и рублями платит больше людей, чем едет":pays.some(x=>x.n&&!(x.price>0))?"Впиши цену для евро и рублей":n>o&&!(d.rsd>0)?"Впиши, сколько заплатили динарами":"";
+  const n=A.n+K.n,o=E.n+R.n,miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.date?"Укажи дату":!d.time?"Укажи время рейса":!n?"Укажи пассажиров":n>d.taken?"Пассажиров больше, чем занято мест":o>n?"Евро и рублями платит больше людей, чем едет":pays.some(x=>x.n&&!(x.price>0))?"Впиши цену для евро и рублей":n>o&&!(d.rsd>0)?"Впиши, сколько заплатили динарами":"";
   if(miss)return msg(miss,true);
   send("ride",d,`Рейс ${d.time} записан. Расходы по нему вноси во вкладке «Расход»`,()=>{$("r_time").value=$("r_comment").value="";resetRide()})};
 $("cost").onsubmit=e=>{e.preventDefault();
