@@ -1,78 +1,165 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Касса</title>
+<meta name="color-scheme" content="dark"><title>Касса</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:var(--tg-theme-secondary-bg-color,#efeff4);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));--text:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#6d6d72);--btn:var(--tg-theme-button-color,#2481cc);--btnt:var(--tg-theme-button-text-color,#fff);--err:var(--tg-theme-destructive-text-color,#c62828)}
+:root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:17px/1.35 system-ui,sans-serif}
-form{max-width:520px;margin:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
-fieldset{border:0;margin:0 0 20px;padding:0;min-width:0}
-legend,.l{display:block;padding:0;margin:0 0 8px;font-size:15px;color:var(--hint)}
-.o{display:flex;flex-wrap:wrap;gap:8px}
-.o label{position:relative}
-.o input{position:absolute;opacity:0;inset:0;pointer-events:none}
-.o span{display:block;padding:11px 16px;min-height:44px;border-radius:12px;background:var(--card)}
-.o input:checked+span{background:var(--btn);color:var(--btnt)}
-.o input:focus-visible+span,button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
-.f{width:100%;min-height:50px;padding:12px 14px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:inherit}
-.sum{display:flex;gap:8px;align-items:center}.sum .f{flex:1;min-width:0;font-size:22px}.sum .o{flex-wrap:nowrap}
-button{width:100%;min-height:52px;border:0;border-radius:12px;background:var(--btn);color:var(--btnt);font:600 17px system-ui,sans-serif}
-button:disabled{opacity:.5}
-#msg{min-height:24px;margin:14px 0 0;text-align:center}#msg.e{color:var(--err)}
-</style></head><body>
-<form id="form" hidden novalidate>
-<fieldset><legend>Водитель</legend><div class="o" id="driver"></div></fieldset>
-<fieldset><legend>Автомобиль</legend><div class="o" id="car"></div></fieldset>
-<fieldset><legend>Тип расхода</legend><div class="o" id="category"></div></fieldset>
-<fieldset><legend>Сумма</legend><div class="sum"><input class="f" id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма"><div class="o" id="currency"></div></div></fieldset>
-<fieldset><label class="l" for="comment">Комментарий</label><input class="f" id="comment" maxlength="200" autocomplete="off"></fieldset>
-<button id="save">Записать</button>
-</form><p id="msg" role="status">Загрузка…</p>
+html{background:var(--road)}
+body{margin:0;min-height:100vh;background:var(--road) url(bg.svg) center 84px repeat;color:var(--text);font:17px/1.35 system-ui,sans-serif}
+main{max-width:540px;margin:auto;padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
+.top{display:block;width:100%;height:auto;margin:2px 0 10px;background:var(--road)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--card);margin-bottom:12px}
+nav button{min-height:44px;border:0;border-radius:11px;background:none;color:var(--text);font:600 16px system-ui,sans-serif}
+nav button[aria-selected=true]{background:var(--line);color:var(--ink)}
+section{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 10px}
+label,.lab{display:block;font-size:14px;color:var(--soft);margin-bottom:12px;min-width:0}
+label:last-child{margin-bottom:0}
+select,input,textarea{display:block;width:100%;min-width:0;min-height:48px;margin-top:5px;padding:10px 12px;border:1px solid transparent;border-radius:11px;background:var(--field);color:var(--text);font:17px system-ui,sans-serif}
+select{appearance:none;padding-right:34px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ffd400' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 13px center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum{display:grid;grid-template-columns:1fr 96px;gap:10px}
+.pay{display:grid;grid-template-columns:1fr 132px;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--field)}
+.pay:first-of-type{border-top:0;padding-top:0}
+.pay b{font-weight:600}.pay .pr{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:15px}
+.pay .pr input{width:88px;min-height:38px;margin:0;padding:6px 10px}
+.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.step button{width:44px;height:44px;border:0;border-radius:11px;background:var(--field);color:var(--line);font:600 24px/1 system-ui}
+.go{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--line);color:var(--ink);font:700 18px system-ui,sans-serif}
+.go:disabled{opacity:.55}
+.ghost{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:none;color:var(--line);font:600 16px system-ui,sans-serif}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--line);outline-offset:2px}
+.res{background:var(--good);color:var(--ink)}.res.minus{background:#e3e5e8}
+.res p{margin:0;display:flex;justify-content:space-between;gap:12px}.res .big{font-size:22px;font-weight:700;margin-top:4px}
+.res p span:last-child,.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.hint{margin:8px 0 0;font-size:14px;color:var(--line)}
+#msg{position:sticky;bottom:12px;margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--good);color:var(--ink);text-align:center;font-weight:600}
+#msg.e{background:var(--bad)}#msg:empty{display:none}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--field)}
+.row small{color:var(--soft);font-size:14px}.row .del{justify-self:end;border:0;background:none;color:var(--bad);font:14px system-ui;padding:8px 0 8px 16px}
+.plus{color:var(--good)}[hidden]{display:none!important}
+</style></head><body><main id="app" hidden>
+<img src="cars.svg" alt="" class="top">
+<nav role="tablist"><button role="tab" data-t="ride">Рейс</button><button role="tab" data-t="cost">Расход</button><button role="tab" data-t="sum">Итоги</button></nav>
+<form id="ride" novalidate>
+<section><div class="two"><label>Водитель<select id="r_driver"></select></label><label>Вид рейса<select id="r_category"></select></label></div>
+<label>Автомобиль<select id="r_car"></select></label>
+<div class="two"><label>Дата<input type="date" id="r_date"></label><label>Время рейса<input type="time" id="r_time"></label></div>
+<label>Занято мест<select id="r_taken"></select></label></section>
+<section><h2>Оплата пассажиров</h2><div id="pays"></div><p class="hint" id="r_hint" hidden></p></section>
+<section><label>Зарплата водителя за рейс, дин<input id="r_salary" inputmode="decimal" autocomplete="off"></label>
+<label>Комментарий<input id="r_comment" maxlength="200" autocomplete="off"></label></section>
+<section class="res" id="r_res"></section><button class="go">Записать рейс</button></form>
+<form id="cost" novalidate hidden>
+<section><button type="button" class="ghost" id="shot">Фото чека</button><input type="file" id="file" accept="image/*" hidden><p class="hint" id="c_hint" hidden></p></section>
+<section><label>Тип<select id="c_category"></select></label>
+<div class="sum"><label>Сумма<input id="c_amount" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>Валюта<select id="c_currency"></select></label></div>
+<label>Комментарий<input id="c_comment" maxlength="200" autocomplete="off"></label></section>
+<section><div class="two"><label>Водитель<select id="c_driver"></select></label><label>Дата<input type="date" id="c_date"></label></div>
+<label>Автомобиль<select id="c_car"></select></label></section>
+<button class="go">Записать</button></form>
+<div id="sum" hidden><section><label>Период<select id="s_kind"><option value="day">Сегодня</option><option value="week">Эта неделя</option><option value="month">Этот месяц</option></select></label></section>
+<section class="res" id="s_res"></section><section id="s_list"></section></div>
+</main><p id="msg" role="status">Загрузка…</p>
 <script>
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
+try{tg.setHeaderColor("#23272e");tg.setBackgroundColor("#23272e");tg.setBottomBarColor?.("#23272e")}catch{}
 const mem={get(k){try{return localStorage.getItem("k_"+k)}catch{return null}},set(k,v){try{localStorage.setItem("k_"+k,v)}catch{}}};
-const msg=(t,e)=>{$("msg").textContent=t;$("msg").className=e?"e":""};
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const SIGN={RSD:"дин",EUR:"€",RUB:"₽"};
+const fmt=(n,c)=>`${(Math.round(n*100)/100).toLocaleString("ru-RU")} ${SIGN[c]||c}`;
+const num=v=>Number(String(v).replace(/\s/g,"").replace(",","."))||0;
+let timer;const msg=(t,e)=>{clearTimeout(timer);$("msg").textContent=t;$("msg").className=e?"e":"";if(t&&!e)timer=setTimeout(()=>msg(""),4000)};
 async function api(body){
   let r,j;
   try{r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg?.initData||"",...body})});j=await r.json()}
   catch{throw Error("Нет связи, попробуй ещё раз")}
-  if(!r.ok)throw Error(j.error||"Не записалось, попробуй ещё раз");
+  if(!r.ok)throw Error(j.error||"Не получилось, попробуй ещё раз");
   return j;
 }
-const names={RSD:"дин",EUR:"€"};
-function options(id,list,pick){
-  $(id).replaceChildren(...list.map(v=>{
-    const l=document.createElement("label"),i=document.createElement("input"),s=document.createElement("span");
-    i.type="radio";i.name=id;i.value=v;i.checked=v===pick;s.textContent=names[v]||v;l.append(i,s);return l}));
-}
-const val=id=>document.querySelector(`input[name=${id}]:checked`)?.value;
-let nonce=null;
-// Поменяли форму после неудачи: это уже другая запись
-$("form").addEventListener("input",()=>{nonce=null;msg("")});
-$("form").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const d={driver:val("driver"),car:val("car"),category:val("category"),currency:val("currency"),
-    amount:Number($("amount").value.replace(/\s/g,"").replace(",",".")),comment:$("comment").value};
-  const miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.category?"Выбери тип расхода":!(d.amount>0)?"Впиши сумму":"";
+const fill=(id,list,pick,empty)=>{const o=list.map(v=>{const[x,t]=Array.isArray(v)?v:[v,v];return el("option",{value:x,textContent:t})});
+  if(empty)o.unshift(el("option",{value:"",textContent:empty}));$(id).replaceChildren(...o);$(id).value=pick??(empty?"":o[0].value);if($(id).selectedIndex<0)$(id).selectedIndex=0};
+let F,pays=[],auto=true,nonce={};
+const today=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Belgrade"});
+const car=()=>F.cars.find(c=>c.name===$("r_car").value);
+const people=()=>pays.reduce((a,p)=>a+p.n,0);
+function seats(){const c=car(),was=$("r_taken").value;
+  fill("r_taken",Array.from({length:(c?.seats||0)+1},(_,i)=>[i,c?`${i} из ${c.seats}`:"Сначала выбери автомобиль"]),0);
+  $("r_taken").value=String(Math.min(auto?people():+was,c?.seats||0))}
+function total(){
+  if(auto)$("r_taken").value=String(Math.min(people(),car()?.seats||0));
+  const inc={};for(const p of pays)if(p.n)inc[p.currency]=(inc[p.currency]||0)+p.n*p.price;
+  const sal=num($("r_salary").value),both=(inc.RSD||0)+(inc.EUR||0)*F.rate-sal;
+  const parts=Object.entries(inc).map(([c,n])=>fmt(n,c)).join(" + ")||"0 дин";
+  result($("r_res"),[["Пришло",parts],["Зарплата",sal?"−"+fmt(sal,"RSD"):"нет"]],"Осталось с рейса",both,inc.RUB||0);
+  const t=+$("r_taken").value,n=people(),c=car();
+  const h=c&&n>c.seats?`Оплат ${n}, а мест в машине ${c.seats}`:c&&n&&n!==t?`Занято мест ${t}, а оплатили ${n}`:"";
+  $("r_hint").textContent=h;$("r_hint").hidden=!h}
+function result(box,lines,name,rsd,rub){
+  const line=(a,b,k="")=>el("p",{className:k},el("span",{textContent:a}),el("span",{textContent:b}));
+  box.classList.toggle("minus",rsd<0);
+  box.replaceChildren(...lines.map(l=>line(...l)),line(name,fmt(rsd,"RSD"),"big"),line("В евро",fmt(rsd/F.rate,"EUR")),...(rub?[line("И отдельно рублями",fmt(rub,"RUB"))]:[]))}
+function drawPays(){
+  $("pays").replaceChildren(...pays.map(p=>{
+    const n=el("span",{textContent:p.n}),pr=el("input",{inputMode:"decimal",value:p.price||"",placeholder:"цена",ariaLabel:"Цена, "+p.label});
+    pr.oninput=()=>{p.price=num(pr.value);total()};
+    const b=(t,d,a)=>el("button",{type:"button",textContent:t,ariaLabel:`${a}: ${p.label}`,onclick(){p.n=Math.max(0,Math.min(99,p.n+d));n.textContent=p.n;nonce.ride=null;total()}});
+    return el("div",{className:"pay"},el("div",{},el("b",{textContent:p.label}),el("div",{className:"pr"},"по",pr,SIGN[p.currency])),el("div",{className:"step"},b("−",-1,"Меньше"),n,b("+",1,"Больше")))}))}
+function resetRide(){const viza=$("r_category").value==="Визараны";pays=F.fares.map(f=>({...f,n:0,price:viza?f.price:0}));auto=true;drawPays();total()}
+function tab(t){for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.t===t);
+  for(const x of["ride","cost","sum"])$(x).hidden=x!==t;msg("");scrollTo(0,0);if(t==="sum")load()}
+document.querySelector("nav").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+$("r_car").onchange=()=>{seats();total()};$("r_taken").onchange=()=>{auto=false;total()};
+$("r_category").onchange=resetRide;$("r_salary").oninput=total;
+for(const f of["ride","cost"])$(f).addEventListener("input",()=>{nonce[f]=null;if($("msg").className)msg("")});
+async function send(form,body,ok,done){
+  const b=$(form).querySelector(".go");nonce[form]??=Date.now()*100+Math.floor(Math.random()*100);b.disabled=true;msg("Записываю…");
+  try{await api({...body,nonce:nonce[form]});nonce[form]=null;mem.set("driver",body.driver);if(body.car)mem.set("car",body.car);
+    for(const k of["driver","car"])for(const q of["r_","c_"])if(!$(q+k).value&&body[k])$(q+k).value=body[k];seats();done();msg(ok);tg?.HapticFeedback?.notificationOccurred("success")}
+  catch(x){msg(x.message,true)}b.disabled=false}
+$("ride").onsubmit=e=>{e.preventDefault();
+  const p=pays.filter(x=>x.n),d={action:"ride",driver:$("r_driver").value,car:$("r_car").value,category:$("r_category").value,date:$("r_date").value,time:$("r_time").value,
+    taken:+$("r_taken").value,pays:p.map(({label,n,price,currency})=>({label,n,price,currency})),salary:num($("r_salary").value),comment:$("r_comment").value};
+  const miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.date?"Укажи дату":!d.time?"Укажи время рейса":!p.length?"Добавь оплату пассажиров":p.some(x=>!(x.price>0))?"Впиши цену для каждой оплаты":"";
   if(miss)return msg(miss,true);
-  nonce??=Date.now()*100+Math.floor(Math.random()*100);
-  $("save").disabled=true;msg("Записываю…");
-  try{
-    await api({action:"save",nonce,...d});nonce=null;
-    mem.set("driver",d.driver);mem.set("car",d.car);
-    msg(`Записал: ${d.category}, ${d.amount.toLocaleString("ru-RU")} ${names[d.currency]}`);
-    $("amount").value=$("comment").value="";document.querySelector("input[name=category]:checked").checked=false;
-    tg?.HapticFeedback?.notificationOccurred("success");
-  }catch(x){msg(x.message,true)}
-  $("save").disabled=false;
-});
-api({action:"form"}).then(f=>{
-  options("driver",f.drivers,mem.get("driver"));options("car",f.cars,f.cars.length===1?f.cars[0]:mem.get("car"));
-  options("category",f.categories);options("currency",f.currencies,"RSD");
-  $("form").hidden=false;msg("");
-}).catch(x=>msg(x.message,true));
+  send("ride",d,`Рейс ${d.time} записан`,()=>{$("r_time").value=$("r_comment").value="";$("r_salary").value=F.salary;resetRide()})};
+$("cost").onsubmit=e=>{e.preventDefault();
+  const d={action:"save",category:$("c_category").value,amount:num($("c_amount").value),currency:$("c_currency").value,comment:$("c_comment").value,driver:$("c_driver").value,car:$("c_car").value,date:$("c_date").value};
+  const miss=!d.category?"Выбери тип":!(d.amount>0)?"Впиши сумму":!d.driver?"Выбери водителя":!d.date?"Укажи дату":"";
+  if(miss)return msg(miss,true);
+  send("cost",d,`Записал: ${d.category}, ${fmt(d.amount,d.currency)}`,()=>{$("c_amount").value=$("c_comment").value=$("c_category").value="";$("c_hint").hidden=true})};
+$("shot").onclick=()=>$("file").click();
+$("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;
+  $("shot").disabled=true;$("shot").textContent="Читаю чек…";msg("");
+  try{const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),c=el("canvas",{width:im.width*k,height:im.height*k});
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    const r=await api({action:"receipt",image:c.toDataURL("image/jpeg",.85).split(",")[1]});
+    $("c_amount").value=r.amount;$("c_currency").value=r.currency;$("c_category").value=r.category;$("c_comment").value=r.note;if(r.date)$("c_date").value=r.date;nonce.cost=null;
+    $("c_hint").textContent="Заполнил с чека. Проверь сумму и нажми «Записать»";$("c_hint").hidden=false}
+  catch(x){msg(x.message,true)}$("shot").disabled=false;$("shot").textContent="Фото чека"};
+let seq=0;
+async function load(){const my=++seq;$("s_list").replaceChildren("Загрузка…");
+  try{const r=await api({action:"list",kind:$("s_kind").value});if(my!==seq)return;
+    const cur=k=>Object.entries(r.totals).filter(([,t])=>t[k]).map(([c,t])=>fmt(t[k],c)).join(" + ");
+    const g=k=>(r.totals.RSD?.[k]||0)+(r.totals.EUR?.[k]||0)*F.rate,R=r.totals.RUB;
+    result($("s_res"),[["Доход",cur("income")||"0 дин"],...(cur("topup")?[["Пополнение",cur("topup")]]:[]),["Расход",cur("expense")||"0 дин"]],"Остаток",g("income")+g("topup")-g("expense"),R?R.income+R.topup-R.expense:0);
+    $("s_list").replaceChildren(el("h2",{textContent:"Записи"}),...(r.rows.length?r.rows.map(x=>{
+      const plus=x.kind==="income",row=el("div",{className:"row"},el("span",{textContent:x.category}),el("span",{className:plus?"plus":"",textContent:(plus?"+":"−")+fmt(+x.amount,x.currency)}),
+        el("small",{textContent:[x.entry_date.split("-").reverse().slice(0,2).join("."),x.ride_time,x.car,x.seats_total&&`${x.seats_taken} из ${x.seats_total}`,x.note,x.author].filter(Boolean).join(" · ")}));
+      if(x.mine){const d=el("button",{type:"button",className:"del",textContent:"Удалить"});d.onclick=async()=>{
+        if(!d.dataset.y){d.dataset.y=1;d.textContent="Точно удалить?";return}
+        d.disabled=true;try{await api({action:"delete",id:x.id});load()}catch(e){msg(e.message,true);d.disabled=false}};row.append(d)}
+      return row}):["Записей пока нет"]))}
+  catch(x){if(my===seq){$("s_list").replaceChildren("Не загрузилось");msg(x.message,true)}}}
+$("s_kind").onchange=load;
+api({action:"form"}).then(f=>{F=f;
+  for(const p of["r","c"]){fill(p+"_driver",f.drivers,mem.get("driver"),"Выбери");fill(p+"_car",f.cars.map(c=>c.name),mem.get("car"),"Выбери");$(p+"_date").value=today()}
+  fill("r_category",f.rides);$("r_salary").value=f.salary;
+  const g=(l,v)=>{const o=el("optgroup",{label:l});o.append(...v.map(x=>el("option",{value:x,textContent:x})));return o};
+  $("c_category").replaceChildren(el("option",{value:"",textContent:"Выбери"}),g("Расход",f.categories),g("Плюс к балансу",[f.topup]));
+  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();$("app").hidden=false;tab("ride")}).catch(x=>msg(x.message,true));
 </script></body></html>
