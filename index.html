@@ -226,5 +226,5 @@ api({action:"form"}).then(f=>{F=f;
   fill("r_category",f.rides);
   const g=(l,v)=>{const o=el("optgroup",{label:l});o.append(...v.map(x=>el("option",{value:x,textContent:x})));return o};
   $("c_category").replaceChildren(el("option",{value:"",textContent:"Выбери"}),g("Расход",f.categories),g("Плюс к балансу",[f.topup]));
-  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();setRides(f.recent,mem.get("ride")||"");$("app").hidden=false;tab(new URLSearchParams(location.search).get("t")==="sum"?"sum":"ride")}).catch(x=>msg(x.message,true));
+  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();setRides(f.recent,mem.get("ride")||"");$("app").hidden=false;tab(new URLSearchParams(location.search).get("t")==="sum"||window.Telegram?.WebApp?.initDataUnsafe?.start_param==="sum"?"sum":"ride")}).catch(x=>msg(x.message,true));
 </script></body></html>
