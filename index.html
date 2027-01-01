@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><title>Касса</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=14"+location.hash)</script>
+<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=15"+location.hash)</script>
 <style>
 :root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
 *{box-sizing:border-box}
@@ -51,12 +51,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .who{padding:10px 0;border-top:1px solid var(--field)}.who:first-of-type{border-top:0;padding-top:0}.who p{margin:0;display:flex;justify-content:space-between;gap:12px}.who small{color:var(--soft);font-size:14px}.who .ok{color:var(--good)}#s_day .go{margin-top:12px}#s_day label{margin:12px 0 0}
 .ph p{margin:0 0 8px;color:var(--soft);font-size:15px}.ph+.ph{margin-top:14px}
 .plus{color:var(--good)}[hidden]{display:none!important}
+#brief{display:block;width:100%;padding:14px 18px 8px;border:0;border-radius:18px;background:var(--card);color:var(--text);text-align:left;font:17px/1.35 system-ui,sans-serif}#brief:active{opacity:.8}
+#brief b{display:block;margin-bottom:6px;font-size:17px}#brief span.l{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--field)}#brief .l span{color:var(--soft)}#brief .l em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}#brief .rest em{font-weight:700;color:var(--good)}#brief .rest.minus em{color:var(--bad)}
 #home .top{margin-bottom:14px}
 .pick{display:block;width:100%;min-height:104px;margin-bottom:12px;padding:18px;border:0;border-radius:18px;background:var(--line);color:var(--ink);text-align:left;font:700 26px/1.2 system-ui,sans-serif}
 .pick small{display:block;margin-top:6px;font:500 16px/1.3 system-ui,sans-serif}.pick:active{opacity:.8}
 </style></head><body><main id="home" hidden><img src="cars.svg" alt="" class="top">
 <button type="button" class="pick" id="go_kassa">Касса<small>Учёт рейсов, расходов и отчётность</small></button>
-<button type="button" class="pick" id="go_route">Логистика<small>Планирование маршрутов и распределение пассажиров</small></button></main>
+<button type="button" class="pick" id="go_route">Логистика<small>Планирование маршрутов и распределение пассажиров</small></button>
+<button type="button" id="brief" hidden></button></main>
 <main id="app" hidden>
 <img src="cars.svg" alt="" class="top">
 <nav role="tablist"><button role="tab" data-t="ride">Рейс</button><button role="tab" data-t="cost">Расход</button><button role="tab" data-t="sum">Итоги</button></nav>
@@ -83,7 +86,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 // Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
-const V="14";
+const V="15";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
@@ -107,9 +110,17 @@ const fill=(id,list,pick,empty)=>{const o=list.map(v=>{const[x,t]=Array.isArray(
 const q0=new URLSearchParams(location.search),from=q0.has("home")?"":tg?.initDataUnsafe?.start_param||"";
 let inside=q0.get("t")||(from==="sum"?"sum":from?"ride":"");
 function screen(){$("home").hidden=!!inside;$("app").hidden=!inside||!F;
-  if(!inside)msg("");else if(!F)msg("Загрузка…");
+  if(!inside){msg("");brief()}else if(!F)msg("Загрузка…");
   const b=tg?.BackButton;try{inside?b.show():b.hide()}catch{}scrollTo(0,0)}
-$("go_kassa").onclick=()=>{inside="ride";screen()};
+// Сводка за сегодня под кнопками. Не загрузилась: просто не показываем, выбору она не мешает
+let bseq=0;async function brief(){const my=++bseq;
+  try{const r=await api({action:"list",kind:"day"});if(my!==bseq)return;
+    const line=(a,v,c="")=>el("span",{className:"l "+c},el("span",{textContent:a}),el("em",{textContent:v})),l=left(r.totals),n=new Set(r.rows.filter(x=>x.kind==="income"&&x.ride_key).map(x=>x.ride_key)).size;
+    $("brief").replaceChildren(el("b",{textContent:"Сегодня, "+new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",timeZone:"Europe/Belgrade"})}),
+      ...(r.rows.length?[line("Рейсов",n),line("Доход",cur(r.totals,"income")),line("Расход",cur(r.totals,"expense")),line("Остаток",leftText(r.totals),l.some(x=>x[2]<0)?"rest minus":"rest")]:[line("Записей пока нет","")]));
+    $("brief").hidden=false}catch{if(my===bseq)$("brief").hidden=true}}
+$("brief").onclick=()=>{inside="sum";if(F){tab("sum");$("s_kind").value="day";load()}screen()};
+$("go_kassa").onclick=()=>{inside="ride";if(F)tab("ride");screen()};
 $("go_route").onclick=()=>{location.href="route.html?v="+V+location.hash};
 try{tg.BackButton.onClick(()=>{if(!$("view").hidden){$("view").hidden=true;return}inside="";screen()})}catch{}
 let F,ppl=[],pays=[],auto=true,rsdAuto=true,nonce={},recent=[];
