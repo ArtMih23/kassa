@@ -28,7 +28,7 @@ select{appearance:none;padding-right:34px;background:var(--field) url("data:imag
 .step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 .step button{width:44px;height:44px;border:0;border-radius:11px;background:var(--field);color:var(--line);font:600 24px/1 system-ui}
 .step button[aria-disabled=true]{color:#7d8590;background:#383f49}.no{animation:no .3s}@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@media(prefers-reduced-motion:reduce){.no{animation:none}}
-.res .cur{font-size:20px;font-weight:700;padding:2px 0}
+.res .sub{margin:8px 0 2px}.res .cur{font-size:20px;font-weight:700;padding:2px 0}
 .go{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--line);color:var(--ink);font:700 18px system-ui,sans-serif}
 .go:disabled{opacity:.55}
 .ghost{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:none;color:var(--line);font:600 16px system-ui,sans-serif}
@@ -108,15 +108,18 @@ function total(){
   if(rsdAuto)$("r_rsd").value=dinars()||"";
   const inc={RSD:num($("r_rsd").value)};for(const p of pays)if(p.n)inc[p.currency]=p.n*p.price;
   // Сколько заплатили в каждой валюте, без пересчёта и общей суммы
-  $("r_res").replaceChildren(el("h2",{textContent:"Доход рейса"}),...[["В динарах","RSD"],["В евро","EUR"],["В рублях","RUB"]].filter(([,c])=>c==="RSD"||inc[c]).map(([a,c])=>el("p",{className:"cur"},el("span",{textContent:a}),el("span",{textContent:fmt(inc[c],c)}))));
+  $("r_res").replaceChildren(el("h2",{textContent:"Доход рейса"}),...NAMES.filter(([,c])=>c==="RSD"||inc[c]).map(([a,c])=>el("p",{className:"cur"},el("span",{textContent:a}),el("span",{textContent:fmt(inc[c],c)}))));
   for(const[list,max]of[[ppl,maxPeople()],[pays,sum(ppl)]])for(const p of list)p.plus?.setAttribute("aria-disabled",sum(list)>=max);
   const t=+$("r_taken").value,n=sum(ppl),o=sum(pays),c=car();
   const h=o>n?`Евро и рублями платят ${o}, а едет ${n}`:n>maxPeople()?`Пассажиров ${n}, а занято мест ${t}. Убавь пассажиров`:c&&n&&n!==t?`Занято мест ${t}, а пассажиров ${n}`:n?`Динарами платят: ${n-o} чел.`:"";
   $("r_hint").textContent=h;$("r_hint").hidden=!h}
-function result(box,lines,name,rsd,rub){
-  const line=(a,b,k="")=>el("p",{className:k},el("span",{textContent:a}),el("span",{textContent:b}));
-  box.classList.toggle("minus",rsd<0);
-  box.replaceChildren(...lines.map(l=>line(...l)),line(name,fmt(rsd,"RSD"),"big"),line("В евро",fmt(rsd/F.rate,"EUR")),...(rub?[line("И отдельно рублями",fmt(rub,"RUB"))]:[]))}
+// Остаток в каждой валюте отдельно, без пересчёта и общей суммы
+const NAMES=[["В динарах","RSD"],["В евро","EUR"],["В рублях","RUB"]];
+const left=t=>NAMES.map(([a,c])=>[a,c,(t[c]?.income||0)+(t[c]?.topup||0)-(t[c]?.expense||0)]).filter(([,c])=>c==="RSD"||t[c]);
+function result(box,lines,name,t){const l=left(t);
+  box.classList.toggle("minus",l.some(x=>x[2]<0)&&!l.some(x=>x[2]>0));
+  box.replaceChildren(...lines.map(([a,b])=>el("p",{},el("span",{textContent:a}),el("span",{textContent:b}))),el("h2",{textContent:name,className:"sub"}),
+    ...l.map(([a,c,n])=>el("p",{className:"cur"},el("span",{textContent:a}),el("span",{textContent:fmt(n,c)}))))}
 function drawList(id,list){
   $(id).replaceChildren(...list.map(p=>{
     const n=el("span",{textContent:p.n}),pr=el("input",{inputMode:"decimal",value:p.price||"",placeholder:"цена",ariaLabel:"Цена, "+p.label});
@@ -130,8 +133,6 @@ function resetRide(){const v=$("r_category").value==="Визараны",P=F.pric
   ppl=[row("Взрослые","RSD",P.adult),row("Дети","RSD",P.child)];pays=[row("Евро","EUR",P.eur),row("Перевод рублями","RUB",P.rub)];
   auto=rsdAuto=true;drawList("ppl",ppl);drawList("pays",pays);total()}
 const ru=d=>d.split("-").reverse().slice(0,2).join(".");
-const net=t=>["RSD","EUR"].reduce((a,c)=>a+((t[c]?.income||0)+(t[c]?.topup||0)-(t[c]?.expense||0))*(c==="EUR"?F.rate:1),0);
-const rub=t=>t.RUB?t.RUB.income+t.RUB.topup-t.RUB.expense:0;
 const cur=(t,k)=>Object.entries(t).filter(([,x])=>x[k]).map(([c,x])=>fmt(x[k],c)).join(" + ")||"0 дин";
 // Выбранный рейс держится, пока его не сменят
 function setRides(list,pick=$("c_ride").value){recent=list;
@@ -139,7 +140,7 @@ function setRides(list,pick=$("c_ride").value){recent=list;
 function useRide(){const r=recent.find(x=>x.key===$("c_ride").value);mem.set("ride",r?.key||"");
   $("c_self").hidden=!!r;$("c_info").hidden=$("c_res").hidden=!r;
   if(r){$("c_info").textContent=`${r.driver}, ${r.car}, занято ${r.taken} из ${r.seats}`;
-    result($("c_res"),[["Доход рейса",cur(r.totals,"income")],["Расходы рейса",cur(r.totals,"expense")]],"Осталось с рейса",net(r.totals),rub(r.totals))}}
+    result($("c_res"),[["Доход рейса",cur(r.totals,"income")],["Расходы рейса",cur(r.totals,"expense")]],"Осталось с рейса",r.totals)}}
 function tab(t){for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.t===t);
   for(const x of["ride","cost","sum"])$(x).hidden=x!==t;msg("");scrollTo(0,0);if(t==="sum")load()}
 document.querySelector("nav").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
@@ -185,7 +186,7 @@ function entry(x){const plus=x.kind==="income",row=el("div",{className:"row"},el
     d.disabled=true;try{setRides((await api({action:"delete",id:x.id})).recent);load()}catch(e){msg(e.message,true);d.disabled=false}};acts.append(d)}
   return row}
 function tally(rows){const t={};for(const r of rows){const x=t[r.currency]??={income:0,topup:0,expense:0};x[r.kind==="expense"?"expense":r.category===F.topup?"topup":"income"]+=+r.amount}return t}
-const leftText=t=>fmt(net(t),"RSD")+(rub(t)?" и "+fmt(rub(t),"RUB"):"");
+const leftText=t=>left(t).filter((x,i,l)=>x[2]||l.length===1).map(([,c,n])=>fmt(n,c)).join(", ")||"0 дин";
 function dayBox(day){$("s_day").hidden=!day;if(!day)return;
   const who=el("select",{},...F.drivers.map(x=>el("option",{value:x,textContent:x})));who.value=mem.get("me")||mem.get("driver")||F.drivers[0];
   const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);b.disabled=!!p?.closed;b.textContent=p?.closed?"День завершён":"Завершить день"};name();who.onchange=name;
@@ -196,7 +197,7 @@ function dayBox(day){$("s_day").hidden=!day;if(!day)return;
     el("label",{},"Кто завершает",who),b,el("p",{className:"hint",textContent:"Общая таблица Excel сразу уйдёт в «Работа/График»"}))}
 async function load(){const my=++seq;$("s_list").replaceChildren("Загрузка…");
   try{const r=await api({action:"list",kind:$("s_kind").value});if(my!==seq)return;
-    result($("s_res"),[["Доход",cur(r.totals,"income")],...(Object.values(r.totals).some(t=>t.topup)?[["Пополнение",cur(r.totals,"topup")]]:[]),["Расход",cur(r.totals,"expense")]],"Остаток",net(r.totals),rub(r.totals));
+    result($("s_res"),[["Доход",cur(r.totals,"income")],...(Object.values(r.totals).some(t=>t.topup)?[["Пополнение",cur(r.totals,"topup")]]:[]),["Расход",cur(r.totals,"expense")]],"Остаток",r.totals);
     dayBox(r.day);
     $("s_photos").hidden=!r.photos.length;
     $("s_photos").replaceChildren(el("h2",{textContent:"Фото чеков"}),...r.photos.map(p=>{const b=el("button",{type:"button",className:"ghost",textContent:"Выгрузить архивом"});
