@@ -59,7 +59,7 @@ h1{font-size:22px;margin:2px 2px 12px}.drv{border-top:2px solid var(--line);padd
 <form id="f" novalidate>
 <section><label>Группа с пассажирами<select id="group"></select></label>
 <label>Тип<select id="category"></select></label><p class="hint" id="count"></p><button type="button" class="wipe" id="wipe">Стереть собранные адреса</button></section>
-<section><h2>Откуда едем</h2><button type="button" class="ghost" id="here">Моё место</button><p class="or">или впиши адрес, можно вставить ссылку из Google Карт</p>
+<section><h2>Откуда едем</h2><button type="button" class="ghost" id="here">Моё место</button><p class="or">или впиши адрес, можно вставить ссылку из Google, Apple или Яндекс Карт</p>
 <label><input id="start" maxlength="1500" autocomplete="off" aria-label="Адрес старта" placeholder="Например, Штарк Арена, Белград"></label></section>
 <section><label>Сколько водителей<select id="n"></select></label></section>
 <section id="drivers"></section>
@@ -97,7 +97,7 @@ $("start").oninput=()=>{if($("start").value)setPoint(null)};
 function drawDrivers(){const was=rows.length?rows:(draft()?.rows||[]).map(r=>({name:{value:r.name},car:{value:r.car},home:{value:r.home}}));rows=[];
   $("drivers").replaceChildren(el("h2",{textContent:"Водители и куда им в конце"}),...Array.from({length:+$("n").value},(_,i)=>{
     const o=was[i],name=opts(el("select"),F.drivers,o?.name.value??F.drivers[i]),car=opts(el("select"),F.cars.map(c=>c.name),o?.car.value??mem.get("car_"+name.value)??F.cars[i%F.cars.length].name),
-      home=el("input",{maxLength:1500,autocomplete:"off",placeholder:"Адрес или ссылка из Google Карт",value:o?.home.value??F.homes[name.value]??""});
+      home=el("input",{maxLength:1500,autocomplete:"off",placeholder:"Адрес или ссылка из карт",value:o?.home.value??F.homes[name.value]??""});
     name.onchange=()=>{home.value=F.homes[name.value]??"";const c=mem.get("car_"+name.value);if(c)car.value=c;save()};
     rows.push({name,car,home});
     return el("div",{className:"drv"},el("label",{},"Водитель",name),el("label",{},"Автомобиль",car),el("label",{},"Домашний адрес",home))}));save()}
