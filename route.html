@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><title>Логистика</title>
-<script>/* Телефон мог достать из памяти старую копию: если новая версия уже известна, переходим к ней до того, как что-то нарисуется */(()=>{try{const v=localStorage.getItem("app_ver"),q=new URLSearchParams(location.search);if(+v>20&&q.get("v")!==v){q.set("v",v);document.documentElement.style.visibility="hidden";location.replace(location.pathname+"?"+q+location.hash)}}catch{}})()</script>
+<script>/* Телефон мог достать из памяти старую копию: если новая версия уже известна, переходим к ней до того, как что-то нарисуется */(()=>{try{const v=localStorage.getItem("app_ver"),q=new URLSearchParams(location.search);if(+v>21&&q.get("v")!==v){q.set("v",v);document.documentElement.style.visibility="hidden";location.replace(location.pathname+"?"+q+location.hash)}}catch{}})()</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
@@ -70,7 +70,7 @@ h1{font-size:22px;margin:2px 2px 12px}.drv{border-top:2px solid var(--line);padd
 <section class="res" id="res" hidden></section>
 </main><p id="msg" role="status">Загрузка…</p>
 <script>
-const V="20",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
+const V="21",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
 try{tg.setHeaderColor("#23272e");tg.setBackgroundColor("#23272e");tg.setBottomBarColor?.("#23272e")}catch{}
