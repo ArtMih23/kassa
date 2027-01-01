@@ -67,10 +67,12 @@ h1{font-size:22px;margin:2px 2px 12px}.drv{border-top:2px solid var(--line);padd
 <section class="res" id="res" hidden></section>
 </main><p id="msg" role="status">Загрузка…</p>
 <script>
-const V="11",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
+const V="12",API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-route";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
 try{tg.setHeaderColor("#23272e");tg.setBackgroundColor("#23272e");tg.setBottomBarColor?.("#23272e")}catch{}
+// Стрелка «Назад» ведёт к выбору «Касса» или «Маршрут»
+try{tg.BackButton.show();tg.BackButton.onClick(()=>{location.href="./?home=1&v="+V+location.hash})}catch{}
 const mem={get(k){try{return localStorage.getItem("r_"+k)}catch{return null}},set(k,v){try{localStorage.setItem("r_"+k,v)}catch{}}};
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 let timer;const msg=(t,e)=>{clearTimeout(timer);$("msg").textContent=t;$("msg").className=e?"e":""};

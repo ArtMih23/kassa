@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><title>Касса</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route")location.replace("route.html?v=11"+location.hash)</script>
+<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=12"+location.hash)</script>
 <style>
 :root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
 *{box-sizing:border-box}
@@ -49,7 +49,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .who{padding:10px 0;border-top:1px solid var(--field)}.who:first-of-type{border-top:0;padding-top:0}.who p{margin:0;display:flex;justify-content:space-between;gap:12px}.who small{color:var(--soft);font-size:14px}.who .ok{color:var(--good)}#s_day .go{margin-top:12px}#s_day label{margin:12px 0 0}
 .ph p{margin:0 0 8px;color:var(--soft);font-size:15px}.ph+.ph{margin-top:14px}
 .plus{color:var(--good)}[hidden]{display:none!important}
-</style></head><body><main id="app" hidden>
+#home h1{font-size:24px;margin:6px 2px 14px}
+.pick{display:block;width:100%;min-height:104px;margin-bottom:12px;padding:18px;border:0;border-radius:18px;background:var(--line);color:var(--ink);text-align:left;font:700 26px/1.2 system-ui,sans-serif}
+.pick small{display:block;margin-top:6px;font:500 16px/1.3 system-ui,sans-serif}.pick:active{opacity:.8}
+</style></head><body><main id="home" hidden><img src="cars.svg" alt="" class="top"><h1>Vizarun Helper</h1>
+<button type="button" class="pick" id="go_kassa">Касса<small>Рейсы, расходы, чеки и итоги</small></button>
+<button type="button" class="pick" id="go_route">Маршрут<small>Кто кого развозит после поездки</small></button></main>
+<main id="app" hidden>
 <img src="cars.svg" alt="" class="top">
 <nav role="tablist"><button role="tab" data-t="ride">Рейс</button><button role="tab" data-t="cost">Расход</button><button role="tab" data-t="sum">Итоги</button></nav>
 <form id="ride" novalidate>
@@ -75,7 +81,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 // Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
-const V="11";
+const V="12";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
@@ -95,6 +101,15 @@ async function api(body){
 }
 const fill=(id,list,pick,empty)=>{const o=list.map(v=>{const[x,t]=Array.isArray(v)?v:[v,v];return el("option",{value:x,textContent:t})});
   if(empty)o.unshift(el("option",{value:"",textContent:empty}));$(id).replaceChildren(...o);$(id).value=pick??(empty?"":o[0].value);if($(id).selectedIndex<0)$(id).selectedIndex=0};
+// Первый экран: выбор между «Кассой» и «Маршрутом». Кнопки из группы ведут сразу внутрь, минуя его
+const q0=new URLSearchParams(location.search),from=q0.has("home")?"":tg?.initDataUnsafe?.start_param||"";
+let inside=q0.get("t")||(from==="sum"?"sum":from?"ride":"");
+function screen(){$("home").hidden=!!inside;$("app").hidden=!inside||!F;
+  if(!inside)msg("");else if(!F)msg("Загрузка…");
+  const b=tg?.BackButton;try{inside?b.show():b.hide()}catch{}scrollTo(0,0)}
+$("go_kassa").onclick=()=>{inside="ride";screen()};
+$("go_route").onclick=()=>{location.href="route.html?v="+V+location.hash};
+try{tg.BackButton.onClick(()=>{if(!$("view").hidden){$("view").hidden=true;return}inside="";screen()})}catch{}
 let F,ppl=[],pays=[],auto=true,rsdAuto=true,nonce={},recent=[];
 const today=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Belgrade"});
 const car=()=>F.cars.find(c=>c.name===$("r_car").value);
@@ -221,10 +236,11 @@ async function load(){const my=++seq;$("s_list").replaceChildren("Загрузк
 $("s_kind").onchange=load;
 api({action:"form"}).then(f=>{F=f;
   const q=new URLSearchParams(location.search);
-  if(f.version&&f.version!==V&&q.get("v")!==f.version){q.set("v",f.version);location.replace(location.pathname+"?"+q+location.hash);return}
+  if(f.version&&f.version!==V&&q.get("v")!==f.version){q.set("v",f.version);if(inside)q.set("t",inside);location.replace(location.pathname+"?"+q+location.hash);return}
   for(const p of["r","c"]){fill(p+"_driver",f.drivers,mem.get("driver"),"Выбери");fill(p+"_car",f.cars.map(c=>c.name),mem.get("car"),"Выбери");$(p+"_date").value=today()}
   fill("r_category",f.rides);
   const g=(l,v)=>{const o=el("optgroup",{label:l});o.append(...v.map(x=>el("option",{value:x,textContent:x})));return o};
   $("c_category").replaceChildren(el("option",{value:"",textContent:"Выбери"}),g("Расход",f.categories),g("Плюс к балансу",[f.topup]));
-  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();setRides(f.recent,mem.get("ride")||"");$("app").hidden=false;tab(new URLSearchParams(location.search).get("t")==="sum"||window.Telegram?.WebApp?.initDataUnsafe?.start_param==="sum"?"sum":"ride")}).catch(x=>msg(x.message,true));
+  fill("c_currency",f.currencies.map(c=>[c,SIGN[c]]),"RSD");seats();resetRide();setRides(f.recent,mem.get("ride")||"");tab(inside==="sum"?"sum":"ride");screen()}).catch(x=>msg(x.message,true));
+screen();
 </script></body></html>
