@@ -2,9 +2,9 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><title>Касса</title>
-<script>/* Телефон мог достать из памяти старую копию: если новая версия уже известна, переходим к ней до того, как что-то нарисуется */(()=>{try{const v=localStorage.getItem("app_ver"),q=new URLSearchParams(location.search);if(+v>18&&q.get("v")!==v){q.set("v",v);document.documentElement.style.visibility="hidden";location.replace(location.pathname+"?"+q+location.hash)}}catch{}})()</script>
+<script>/* Телефон мог достать из памяти старую копию: если новая версия уже известна, переходим к ней до того, как что-то нарисуется */(()=>{try{const v=localStorage.getItem("app_ver"),q=new URLSearchParams(location.search);if(+v>19&&q.get("v")!==v){q.set("v",v);document.documentElement.style.visibility="hidden";location.replace(location.pathname+"?"+q+location.hash)}}catch{}})()</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=18"+location.hash)</script>
+<script>/* кнопка «Маршрут» открывает это же приложение с меткой route */if(window.Telegram?.WebApp?.initDataUnsafe?.start_param==="route"&&!/[?&]home=/.test(location.search))location.replace("route.html?v=19"+location.hash)</script>
 <style>
 :root{color-scheme:dark;--road:#23272e;--card:#303640;--field:#3e4652;--text:#f6f5ef;--soft:#b9c0ca;--line:#ffd400;--ink:#1d2026;--good:#a9d98b;--bad:#ff9d8a}
 *{box-sizing:border-box}
@@ -87,14 +87,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </main><div id="view" hidden><button type="button" class="go">Закрыть</button><img alt="Фото чека"></div><p id="msg" role="status">Загрузка…</p>
 <script>
 // Телеграм держит страницу в памяти: если на сервере версия новее, загружаемся заново
-const V="18";
+const V="19";
 const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
 const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
 tg?.ready();tg?.expand();
 try{tg.setHeaderColor("#23272e");tg.setBackgroundColor("#23272e");tg.setBottomBarColor?.("#23272e")}catch{}
 const mem={get(k){try{return localStorage.getItem("k_"+k)}catch{return null}},set(k,v){try{localStorage.setItem("k_"+k,v)}catch{}}};
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
-const SIGN={RSD:"дин",EUR:"€",RUB:"₽"};
+const SIGN={RSD:"RSD",EUR:"€",RUB:"₽"};
 const fmt=(n,c)=>`${(Math.round(n*100)/100).toLocaleString("ru-RU")} ${SIGN[c]||c}`;
 const num=v=>Number(String(v).replace(/\s/g,"").replace(",","."))||0;
 let timer;const msg=(t,e)=>{clearTimeout(timer);$("msg").textContent=t;$("msg").className=e?"e":"";if(t&&!e)timer=setTimeout(()=>msg(""),4000)};
@@ -167,7 +167,7 @@ function resetRide(){const v=$("r_category").value==="Визараны",P=F.pric
   ppl=own?own.map(f=>({label:f.label,currency:"RSD",n:0,price:f.price})):[row("Взрослые","RSD",P.adult),row("Дети","RSD",P.child)];pays=[row("Евро","EUR",P.eur),row("Перевод рублями","RUB",P.rub)];
   auto=rsdAuto=true;drawList("ppl",ppl);drawList("pays",pays);total()}
 const ru=d=>d.split("-").reverse().slice(0,2).join(".");
-const cur=(t,k)=>Object.entries(t).filter(([,x])=>x[k]).map(([c,x])=>fmt(x[k],c)).join(" + ")||"0 дин";
+const cur=(t,k)=>Object.entries(t).filter(([,x])=>x[k]).map(([c,x])=>fmt(x[k],c)).join(" + ")||"0 RSD";
 // Выбранный рейс держится, пока его не сменят
 function setRides(list,pick=$("c_ride").value){recent=list;
   fill("c_ride",[["","Без рейса, заполнить заново"],...list.map(r=>[r.key,`${ru(r.date)}, ${r.time} · ${r.category} · ${r.driver}`])],pick);useRide()}
@@ -223,7 +223,7 @@ function entry(x){const plus=x.kind==="income",row=el("div",{className:"row"},el
     d.disabled=true;try{setRides((await api({action:"delete",id:x.id})).recent);load()}catch(e){msg(e.message,true);d.disabled=false}};acts.append(d)}
   return row}
 function tally(rows){const t={};for(const r of rows){const x=t[r.currency]??={income:0,topup:0,expense:0};x[r.kind==="expense"?"expense":r.category===F.topup?"topup":"income"]+=+r.amount}return t}
-const leftText=t=>left(t).filter((x,i,l)=>x[2]||l.length===1).map(([,c,n])=>fmt(n,c)).join(", ")||"0 дин";
+const leftText=t=>left(t).filter((x,i,l)=>x[2]||l.length===1).map(([,c,n])=>fmt(n,c)).join(", ")||"0 RSD";
 function dayBox(day){$("s_day").hidden=!day;if(!day)return;
   const who=el("select",{},...(F.me?[F.me]:F.free).map(x=>el("option",{value:x,textContent:x})));
   // Имя закреплено за Телеграмом: чужой день отсюда не завершить. Выбор только в первый раз
