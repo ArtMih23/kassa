@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Касса</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-secondary-bg-color,#efeff4);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));--text:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#6d6d72);--btn:var(--tg-theme-button-color,#2481cc);--btnt:var(--tg-theme-button-text-color,#fff);--err:var(--tg-theme-destructive-text-color,#c62828)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.35 system-ui,sans-serif}
+form{max-width:520px;margin:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+fieldset{border:0;margin:0 0 20px;padding:0;min-width:0}
+legend,.l{display:block;padding:0;margin:0 0 8px;font-size:15px;color:var(--hint)}
+.o{display:flex;flex-wrap:wrap;gap:8px}
+.o label{position:relative}
+.o input{position:absolute;opacity:0;inset:0;pointer-events:none}
+.o span{display:block;padding:11px 16px;min-height:44px;border-radius:12px;background:var(--card)}
+.o input:checked+span{background:var(--btn);color:var(--btnt)}
+.o input:focus-visible+span,button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.f{width:100%;min-height:50px;padding:12px 14px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:inherit}
+.sum{display:flex;gap:8px;align-items:center}.sum .f{flex:1;min-width:0;font-size:22px}.sum .o{flex-wrap:nowrap}
+button{width:100%;min-height:52px;border:0;border-radius:12px;background:var(--btn);color:var(--btnt);font:600 17px system-ui,sans-serif}
+button:disabled{opacity:.5}
+#msg{min-height:24px;margin:14px 0 0;text-align:center}#msg.e{color:var(--err)}
+</style></head><body>
+<form id="form" hidden novalidate>
+<fieldset><legend>Водитель</legend><div class="o" id="driver"></div></fieldset>
+<fieldset><legend>Автомобиль</legend><div class="o" id="car"></div></fieldset>
+<fieldset><legend>Тип расхода</legend><div class="o" id="category"></div></fieldset>
+<fieldset><legend>Сумма</legend><div class="sum"><input class="f" id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма"><div class="o" id="currency"></div></div></fieldset>
+<fieldset><label class="l" for="comment">Комментарий</label><input class="f" id="comment" maxlength="200" autocomplete="off"></fieldset>
+<button id="save">Записать</button>
+</form><p id="msg" role="status">Загрузка…</p>
+<script>
+const API="https://hfjbdnlawhahmswhbxob.supabase.co/functions/v1/kassa-app";
+const tg=window.Telegram?.WebApp,$=id=>document.getElementById(id);
+tg?.ready();tg?.expand();
+const mem={get(k){try{return localStorage.getItem("k_"+k)}catch{return null}},set(k,v){try{localStorage.setItem("k_"+k,v)}catch{}}};
+const msg=(t,e)=>{$("msg").textContent=t;$("msg").className=e?"e":""};
+async function api(body){
+  let r,j;
+  try{r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg?.initData||"",...body})});j=await r.json()}
+  catch{throw Error("Нет связи, попробуй ещё раз")}
+  if(!r.ok)throw Error(j.error||"Не записалось, попробуй ещё раз");
+  return j;
+}
+const names={RSD:"дин",EUR:"€"};
+function options(id,list,pick){
+  $(id).replaceChildren(...list.map(v=>{
+    const l=document.createElement("label"),i=document.createElement("input"),s=document.createElement("span");
+    i.type="radio";i.name=id;i.value=v;i.checked=v===pick;s.textContent=names[v]||v;l.append(i,s);return l}));
+}
+const val=id=>document.querySelector(`input[name=${id}]:checked`)?.value;
+let nonce=null;
+// Поменяли форму после неудачи: это уже другая запись
+$("form").addEventListener("input",()=>{nonce=null;msg("")});
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const d={driver:val("driver"),car:val("car"),category:val("category"),currency:val("currency"),
+    amount:Number($("amount").value.replace(/\s/g,"").replace(",",".")),comment:$("comment").value};
+  const miss=!d.driver?"Выбери водителя":!d.car?"Выбери автомобиль":!d.category?"Выбери тип расхода":!(d.amount>0)?"Впиши сумму":"";
+  if(miss)return msg(miss,true);
+  nonce??=Date.now()*100+Math.floor(Math.random()*100);
+  $("save").disabled=true;msg("Записываю…");
+  try{
+    await api({action:"save",nonce,...d});nonce=null;
+    mem.set("driver",d.driver);mem.set("car",d.car);
+    msg(`Записал: ${d.category}, ${d.amount.toLocaleString("ru-RU")} ${names[d.currency]}`);
+    $("amount").value=$("comment").value="";document.querySelector("input[name=category]:checked").checked=false;
+    tg?.HapticFeedback?.notificationOccurred("success");
+  }catch(x){msg(x.message,true)}
+  $("save").disabled=false;
+});
+api({action:"form"}).then(f=>{
+  options("driver",f.drivers,mem.get("driver"));options("car",f.cars,f.cars.length===1?f.cars[0]:mem.get("car"));
+  options("category",f.categories);options("currency",f.currencies,"RSD");
+  $("form").hidden=false;msg("");
+}).catch(x=>msg(x.message,true));
+</script></body></html>
