@@ -181,11 +181,11 @@ const leftText=t=>fmt(net(t),"RSD")+(rub(t)?" и "+fmt(rub(t),"RUB"):"");
 function dayBox(day){$("s_day").hidden=!day;if(!day)return;
   const who=el("select",{},...F.drivers.map(x=>el("option",{value:x,textContent:x})));who.value=mem.get("me")||mem.get("driver")||F.drivers[0];
   const b=el("button",{type:"button",className:"go"}),name=()=>{const p=day.drivers.find(x=>x.name===who.value);b.disabled=!!p?.closed;b.textContent=p?.closed?"День завершён":"Завершить день"};name();who.onchange=name;
-  b.onclick=async()=>{b.disabled=true;try{await api({action:"close",driver:who.value,day:day.date});mem.set("me",who.value);await load();msg(`День завершён: ${who.value}`);tg?.HapticFeedback?.notificationOccurred("success")}catch(e){msg(e.message,true);b.disabled=false}};
+  b.onclick=async()=>{b.disabled=true;b.textContent="Отправляю таблицу…";try{await api({action:"close",driver:who.value,day:day.date});mem.set("me",who.value);await load();msg("День завершён, таблица Excel отправлена в группу");tg?.HapticFeedback?.notificationOccurred("success")}catch(e){msg(e.message,true);name()}};
   $("s_day").replaceChildren(el("h2",{textContent:`День ${ru(day.date)}`}),...day.drivers.map(p=>el("div",{className:"who"},
     el("p",{},el("b",{textContent:p.name}),el("span",{textContent:p.count?leftText(p.totals):"нет записей"})),
     el("small",{className:p.closed?"ok":"",textContent:p.closed?`День завершён в ${p.closed}`:p.reopened?"После завершения добавлены записи, заверши ещё раз":"День ещё не завершён"}))),
-    el("label",{},"Кто завершает",who),b)}
+    el("label",{},"Кто завершает",who),b,el("p",{className:"hint",textContent:"Общая таблица Excel сразу уйдёт в «Работа/График»"}))}
 async function load(){const my=++seq;$("s_list").replaceChildren("Загрузка…");
   try{const r=await api({action:"list",kind:$("s_kind").value});if(my!==seq)return;
     result($("s_res"),[["Доход",cur(r.totals,"income")],...(Object.values(r.totals).some(t=>t.topup)?[["Пополнение",cur(r.totals,"topup")]]:[]),["Расход",cur(r.totals,"expense")]],"Остаток",net(r.totals),rub(r.totals));
